@@ -139,7 +139,7 @@
 	let activeAuditModal = $state<ExecutiveAudit | null>(null);
 	let auditDialogOpen = $state(false);
 	let phoneOpen = $state(false);
-	let phoneTab = $state<PhoneAppTab>('work');
+	let phoneTab = $state<PhoneAppTab>('home');
 	let routineSheetOpen = $state(false);
 	let storyIntroOpen = $state(untrack(() => !initialState.storyIntroSeen && initialState.day === 1));
 	let endingDialogOpen = $state(false);
@@ -467,6 +467,10 @@
 		}
 		return { label: schedule.utilityName, amount: schedule.utilityAmount, days: utilityInDays };
 	});
+	/** Only alarm when tomorrow's bill would actually go unpaid (it falls to debt) */
+	const billDueSoon = $derived(nextBillPreview.days === 1);
+	const billShortfall = $derived(Math.max(0, nextBillPreview.amount - game.cash));
+	const billAtRisk = $derived(billDueSoon && billShortfall > 0);
 	const scenarioTitle = $derived(BUDGET_PRESETS[game.avatar.budgetPreset]?.title ?? 'Biobuddy');
 
 	const roomObjectsMap = $derived(getRoomObjectsForPreset(game.avatar.budgetPreset));
@@ -635,7 +639,7 @@
 		}
 	}
 
-	function openPhone(tab: PhoneAppTab = 'shop') {
+	function openPhone(tab: PhoneAppTab = 'home') {
 		saveSlots = listSaveSlots();
 		phoneTab = tab;
 		phoneOpen = true;
@@ -1141,7 +1145,7 @@
 					<span class="metric-num text-sm leading-none text-foreground">
 						{formatCurrency(cashSpring.current)}
 					</span>
-					{#if nextBillPreview.days === 1}
+					{#if billAtRisk}
 						<span class="metric-num bg-system-red px-1 py-0.5 text-[9px] leading-none uppercase text-white">
 							-${nextBillPreview.amount}
 						</span>
@@ -1170,7 +1174,7 @@
 		<!-- Row 2 (Ultra-Compact 22px Strip): 4 Clean High-Contrast Horizontal Stat Meters -->
 		<button
 			type="button"
-			onclick={() => openPhone('stats')}
+			onclick={() => openPhone('health')}
 			aria-label={`Health ${vitalitySpring.current.toFixed(0)}, Energy ${energySpring.current.toFixed(0)}, Stress ${stressSpring.current.toFixed(0)}, Routine ${game.routineMinutes} of ${game.frictionTolerance} minutes. Tap for full stats.`}
 			class="grid grid-cols-4 gap-2 text-left"
 		>
@@ -1569,7 +1573,7 @@
 					</button>
 					<button
 						type="button"
-						onclick={() => openPhone('stats')}
+						onclick={() => openPhone('messages')}
 						class="flex items-center justify-between gap-2 px-1.5 py-1 text-left transition-colors hover:bg-secondary/60"
 					>
 						<span class={cn('flex items-center gap-2', day1CheckedChat && 'text-muted-foreground line-through')}>
@@ -1635,7 +1639,7 @@
 	>
 		<button
 			type="button"
-			onclick={() => openPhone('stats')}
+			onclick={() => openPhone('health')}
 			aria-label="Open detailed biometrics and story goals"
 			class="flex items-start gap-4 text-left transition-transform hover:scale-[1.02]"
 		>
@@ -1700,15 +1704,19 @@
 				<span
 					class={cn(
 						'metric-num text-[11px]',
-						nextBillPreview.days === 1
+						billAtRisk
 							? 'text-system-red'
 							: hudOnDarkBackdrop
 								? 'hud-float-dark'
 								: 'hud-float-light'
 					)}
 				>
-					{#if nextBillPreview.days === 1}
-						{nextBillPreview.label} due tomorrow (-${nextBillPreview.amount})
+					{#if billAtRisk}
+						{nextBillPreview.label} due tomorrow (-${nextBillPreview.amount}) · short ${billShortfall.toFixed(0)}
+					{:else if billDueSoon}
+						<span class="opacity-75">{nextBillPreview.label} due tomorrow:</span>
+						<span>-${nextBillPreview.amount}</span>
+						<span class="text-system-green">· covered</span>
 					{:else}
 						<span class="opacity-75">{nextBillPreview.label}:</span>
 						<span class="text-system-red">-${nextBillPreview.amount}</span>
@@ -1720,7 +1728,7 @@
 					onclick={() => openPhone('work')}
 					class={cn(
 						'flex min-h-7 items-center gap-1 px-2 py-0.5 text-[10px] uppercase',
-						nextBillPreview.days === 1 ? 'pixel-btn-red' : 'pixel-btn'
+						billAtRisk ? 'pixel-btn-red' : 'pixel-btn'
 					)}
 				>
 					Earn
@@ -2038,7 +2046,7 @@
 			</button>
 			<button
 				type="button"
-				onclick={() => openPhone(unreadChats > 0 ? 'stats' : phoneTab)}
+				onclick={() => openPhone(unreadChats > 0 ? 'messages' : 'home')}
 				class="pixel-btn-blue relative flex min-h-10 items-center gap-2 px-3.5 py-1.5 text-xs uppercase"
 			>
 				<PixelIcon name="smartphone" class="size-4" />
@@ -2262,7 +2270,7 @@
 				onclick={() => {
 					roomBarOpen = false;
 					mobileMenuOpen = false;
-					openPhone(unreadChats > 0 ? 'stats' : phoneTab);
+					openPhone(unreadChats > 0 ? 'messages' : 'home');
 				}}
 				class="pixel-btn-blue relative flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase"
 			>

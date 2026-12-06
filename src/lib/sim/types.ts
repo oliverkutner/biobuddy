@@ -139,7 +139,18 @@ export type RoomObjectId =
 	| 'pet'
 	| 'mirror';
 
-export type PhoneAppTab = 'work' | 'shop' | 'invest' | 'stats' | 'log';
+export type PhoneAppTab =
+	| 'home'
+	| 'messages'
+	| 'work'
+	| 'shop'
+	| 'invest'
+	| 'health'
+	| 'goals'
+	| 'trophies'
+	| 'friends'
+	| 'log'
+	| 'saves';
 
 export type WorkGigId = 'micro-task' | 'client-sprint' | 'delivery-shift' | 'sell-clutter';
 
