@@ -537,6 +537,8 @@
 	let actionSquatY = $state(0);
 	let actionArmLeftX = $state(0);
 	let actionArmRightX = $state(0);
+	/** Arms raised for an action (typing, lifting…): the bottle is set down until they drop */
+	const armsBusy = $derived(Math.abs(actionArmLeftX) > 0.05 || Math.abs(actionArmRightX) > 0.05);
 	let charX = $state(0);
 	let charZ = $state(0);
 	let charYaw = $state(0);
@@ -2707,7 +2709,7 @@
 					<T.BoxGeometry args={[armRig.handW, armRig.handH, armRig.handW * 0.86]} />
 					<T.MeshToonMaterial color={skinMat.skin} gradientMap={toonGradient} />
 				</T.Mesh>
-				{#if side < 0 && gearSet.has('water_bottle')}
+				{#if side < 0 && gearSet.has('water_bottle') && !armsBusy}
 					<!-- Hexagonal water bottle gripped in the fist: upright (cancels the elbow bend),
 					     centered in the hand so cap and base poke out above and below the fingers -->
 					<T.Group
