@@ -31,9 +31,11 @@ import {
 	sellAllMarketAssets,
 	sellMarketAsset
 } from '#lib/sim/markets.js';
+import { ensureChatThreads, markChatThreadRead, replyToChat } from '#lib/sim/chats.js';
 import { ensureRelationships, interactWithNpc } from '#lib/sim/social.js';
 import type {
 	AuditLogEntry,
+	ChatSenderId,
 	ExecutiveAudit,
 	GameState,
 	MarketAssetId,
@@ -106,7 +108,10 @@ export function loadLocalSlot(slot: 1 | 2 | 3): StoredRunData | null {
 			flowStreak: parsed.state.flowStreak ?? 0,
 			bsImmunity: parsed.state.bsImmunity ?? 0,
 			projectProgress: parsed.state.projectProgress ?? 0,
-			projectShipped: parsed.state.projectShipped ?? false
+			projectShipped: parsed.state.projectShipped ?? false,
+			chatThreads: ensureChatThreads(parsed.state),
+			clearedActCheckpoints: parsed.state.clearedActCheckpoints ?? [],
+			hardcoreMode: Boolean(parsed.state.hardcoreMode)
 		};
 		return {
 			state: hydratedState,
@@ -164,7 +169,8 @@ export function listSaveSlots(): SaveSlotSummary[] {
 
 export function createLocalRun(
 	account: v.InferOutput<typeof AccountPayloadSchema>,
-	avatar: AvatarBuilderOutput
+	avatar: AvatarBuilderOutput,
+	hardcoreMode = false
 ): { ok: true; data: StoredRunData } | { ok: false; error: string } {
 	const parsed = v.safeParse(CompleteOnboardingSchema, { account, avatar });
 	if (!parsed.success) {
@@ -184,6 +190,7 @@ export function createLocalRun(
 			: `player_${Date.now()}`;
 
 	const { state, initialSnapshot } = createInitialGameState({ runId, playerId }, parsed.output);
+	state.hardcoreMode = hardcoreMode;
 	const feed = getFeedNotifications(state, 4);
 
 	const data: StoredRunData = {
@@ -607,6 +614,43 @@ export function applyLocalNpcAction(
 	};
 	saveLocalRun(next);
 	return { data: next, reaction: result.reaction, note: result.note };
+}
+
+export function applyLocalChatReply(
+	current: StoredRunData,
+	threadId: ChatSenderId,
+	replyId: string
+): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
+	const result = replyToChat(current.state, threadId, replyId);
+	if (result.blocked) {
+		return { data: current, reaction: result.reaction, note: result.note, blocked: true };
+	}
+
+	const auditEntry: AuditLogEntry = {
+		id: `audit_${Date.now()}_chat_${threadId}`,
+		dayStart: result.state.day,
+		dayEnd: result.state.day,
+		kind: 'decision',
+		title: result.note,
+		summary: { message: result.note },
+		createdAt: Date.now()
+	};
+	const audits = [auditEntry, ...current.audits].slice(0, 20);
+	const next: StoredRunData = {
+		state: result.state,
+		snapshots: current.snapshots,
+		audits,
+		feed: current.feed
+	};
+	saveLocalRun(next);
+	return { data: next, reaction: result.reaction, note: result.note };
+}
+
+export function markLocalChatRead(current: StoredRunData, threadId: ChatSenderId): StoredRunData {
+	const nextState = markChatThreadRead(current.state, threadId);
+	const next: StoredRunData = { ...current, state: nextState };
+	saveLocalRun(next);
+	return next;
 }
 
 const META_KEY = 'biobuddy-meta-v1';

@@ -1,5 +1,6 @@
 import type { BudgetPreset, CompleteOnboardingOutput } from '#lib/schemas/onboarding.js';
 import { getBillSchedule, getUpcomingBills } from './bills';
+import { createInitialChats, triggerDailyChats } from './chats';
 import {
 	BODY_TYPE_META,
 	BUDGET_PRESETS,
@@ -441,8 +442,11 @@ export function createInitialGameState(
 		projectProgress: 0,
 		projectShipped: false,
 		lastDailyRecap: null,
+		clearedActCheckpoints: [],
+		hardcoreMode: false,
 		status: 'active'
 	};
+	state.chatThreads = createInitialChats(state);
 
 	const initialSnapshot: TelemetryPoint = {
 		day: 1,
@@ -600,7 +604,8 @@ export function applyDecision(
 
 	const cost = card.upfrontCost;
 	const usePayLater =
-		action === 'adopt_paylater' || (cost > 0 && next.cash < cost && card.payLaterEligible);
+		!prev.hardcoreMode &&
+		(action === 'adopt_paylater' || (cost > 0 && next.cash < cost && card.payLaterEligible));
 
 	if (cost > 0) {
 		if (usePayLater) {
@@ -1016,7 +1021,7 @@ export function purchaseShopItem(
 		};
 	}
 
-	const payLater = usePayLater && Boolean(item.payLaterEligible);
+	const payLater = !prev.hardcoreMode && usePayLater && Boolean(item.payLaterEligible);
 	if (!payLater && prev.cash < totalCost) {
 		return {
 			state: prev,
@@ -1196,11 +1201,12 @@ export function fastForward(
 		const netDailyCash =
 			state.dailyIncome + passiveProjectPay - effectiveLivingCost - recurringHabitCost;
 		let billsToday = 0;
+		const hcMult = state.hardcoreMode ? 1.4 : 1;
 		if (state.day % billSchedule.utilityIntervalDays === 0) {
-			billsToday += billSchedule.utilityAmount;
+			billsToday += Math.round(billSchedule.utilityAmount * hcMult);
 		}
 		if (state.day % billSchedule.rentIntervalDays === 0) {
-			billsToday += billSchedule.rentAmount;
+			billsToday += Math.round(billSchedule.rentAmount * hcMult);
 		}
 		if (billsToday > 0) {
 			billsPaidDelta = round2(billsPaidDelta + billsToday);
@@ -1371,6 +1377,14 @@ export function fastForward(
 			state.activeDilemma = dilemmaRoll.dilemma;
 		}
 	}
+
+	// Trigger contextual Rival / Friend branching iMessages & Act Checkpoints
+	const withChats = triggerDailyChats(state);
+	state.cash = withChats.cash;
+	state.stress = withChats.stress;
+	state.bsImmunity = withChats.bsImmunity;
+	state.chatThreads = withChats.chatThreads;
+	state.clearedActCheckpoints = withChats.clearedActCheckpoints;
 
 	// Build snappy End-of-Day Recap + Tomorrow Teaser hook for 1-day rollovers
 	if (days === 1) {

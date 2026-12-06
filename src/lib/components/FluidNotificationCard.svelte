@@ -12,11 +12,20 @@
 		canAffordCash: boolean;
 		busyAction: string | null;
 		bsImmunity?: number;
+		hardcoreMode?: boolean;
 		onDecide: (cardId: string, action: 'adopt' | 'adopt_paylater' | 'dismiss') => void;
 		onInspect?: (card: NotificationCard) => void;
 	}
 
-	let { card, canAffordCash, busyAction, bsImmunity = 0, onDecide, onInspect }: Props = $props();
+	let {
+		card,
+		canAffordCash,
+		busyAction,
+		bsImmunity = 0,
+		hardcoreMode = false,
+		onDecide,
+		onInspect
+	}: Props = $props();
 
 	const showBsXray = $derived(bsImmunity >= 40 && card.category === 'grift');
 
@@ -221,7 +230,7 @@
 					Skip
 				</button>
 
-				{#if card.payLaterEligible && card.upfrontCost > 0}
+				{#if card.payLaterEligible && card.upfrontCost > 0 && !hardcoreMode}
 					<button
 						type="button"
 						title="Split into 4 installments via PayLater365 (high interest if unpaid)"

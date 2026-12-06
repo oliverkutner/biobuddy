@@ -242,8 +242,51 @@ export interface GameState {
 	projectProgress?: number;
 	projectShipped?: boolean;
 	lastDailyRecap?: DailyRecap | null;
+	chatThreads?: ChatThread[];
+	clearedActCheckpoints?: number[];
+	hardcoreMode?: boolean;
 	storyIntroSeen?: boolean;
 	status: RunStatus;
+}
+
+export type ChatSenderId = 'rival' | 'maya' | 'kyle' | 'mom';
+
+export interface ChatReplyOption {
+	id: string;
+	label: string;
+	effectHint: string;
+	followUp: string;
+	cashDelta?: number;
+	healthDelta?: number;
+	energyDelta?: number;
+	stressDelta?: number;
+	projectDelta?: number;
+	immunityDelta?: number;
+	bondDelta?: number;
+}
+
+export interface ChatBubble {
+	id: string;
+	from: 'npc' | 'player';
+	text: string;
+	day: number;
+}
+
+export interface ChatThread {
+	id: ChatSenderId;
+	name: string;
+	handle: string;
+	role: string;
+	platform: PlatformSource;
+	unread: boolean;
+	messages: ChatBubble[];
+	pendingReplies?: ChatReplyOption[];
+}
+
+export interface EndingArchetype {
+	id: 'immortal-monk' | 'bootstrapped-legend' | 'degen-survivor' | 'quietly-thriving';
+	title: string;
+	tagline: string;
 }
 
 export interface DailyRecap {

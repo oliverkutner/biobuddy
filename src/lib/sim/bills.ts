@@ -143,7 +143,17 @@ export function getUpcomingBills(state: GameState): {
 	utilityInDays: number;
 	rentInDays: number;
 } {
-	const schedule = getBillSchedule(state.avatar.budgetPreset);
+	const base = getBillSchedule(state.avatar.budgetPreset);
+	const mult = state.hardcoreMode ? 1.4 : 1;
+	const schedule: ScenarioBillSchedule =
+		mult === 1
+			? base
+			: {
+					...base,
+					utilityAmount: Math.round(base.utilityAmount * mult),
+					rentAmount: Math.round(base.rentAmount * mult),
+					hourlyMeterDrain: Math.round(base.hourlyMeterDrain * mult * 100) / 100
+				};
 	const uRem = schedule.utilityIntervalDays - (state.day % schedule.utilityIntervalDays);
 	const rRem = schedule.rentIntervalDays - (state.day % schedule.rentIntervalDays);
 	return {

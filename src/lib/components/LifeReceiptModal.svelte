@@ -1,6 +1,7 @@
 <script lang="ts">
 	import PixelIcon from '#lib/components/PixelIcon.svelte';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { computeEndingArchetype } from '#lib/sim/chats.js';
 	import { BUDGET_PRESETS } from '#lib/sim/deck.js';
 	import { ACHIEVEMENTS, getCareerInfo } from '#lib/sim/events.js';
 	import { computePortfolioSummary, ensureMarketState } from '#lib/sim/markets.js';
@@ -26,6 +27,7 @@
 	const bioAge = $derived(game.bioAge ?? 30.0);
 	const bsImmunity = $derived(game.bsImmunity ?? 0);
 	const projectProgress = $derived(game.projectProgress ?? 0);
+	const archetype = $derived(computeEndingArchetype(game));
 
 	const statusVerdict = $derived(
 		game.status === 'enlightened'
@@ -56,7 +58,8 @@
 			'================================',
 			`SUBJECT:  ${game.displayName}`,
 			`SCENARIO: ${scenarioTitle}`,
-			`DAY:      ${game.day}  |  ${statusVerdict}`,
+			`DAY:      ${game.day}  |  ${statusVerdict}${game.hardcoreMode ? ' [HARDCORE]' : ''}`,
+			`TITLE:    ${archetype.title}`,
 			'--------------------------------',
 			`HEALTH:   ${game.vitality.toFixed(0)}/100`,
 			`ENERGY:   ${game.energy.toFixed(0)}/100`,
@@ -120,7 +123,8 @@
 			['SUBJECT', game.displayName.slice(0, 18)],
 			['SCENARIO', scenarioTitle.slice(0, 18)],
 			['DAY', `DAY ${game.day}`],
-			['VERDICT', statusVerdict],
+			['VERDICT', `${statusVerdict}${game.hardcoreMode ? ' [HC]' : ''}`],
+			['ARCHETYPE', archetype.title],
 			['---', '---'],
 			['HEALTH', `${game.vitality.toFixed(0)} / 100`],
 			['ENERGY', `${game.energy.toFixed(0)} / 100`],
@@ -201,7 +205,13 @@
 				</div>
 				<div class="flex justify-between gap-2">
 					<span class="text-[#52525b]">STATUS</span>
-					<span class="metric-num uppercase text-[#007aff]">D{game.day} · {statusVerdict}</span>
+					<span class="metric-num uppercase text-[#007aff]">
+						D{game.day} · {statusVerdict}{game.hardcoreMode ? ' [HC]' : ''}
+					</span>
+				</div>
+				<div class="flex justify-between gap-2">
+					<span class="text-[#52525b]">ARCHETYPE</span>
+					<span class="truncate uppercase">{archetype.title}</span>
 				</div>
 			</div>
 

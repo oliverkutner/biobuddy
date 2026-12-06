@@ -15,10 +15,12 @@
 		MARKET_ASSETS
 	} from '#lib/sim/markets.js';
 	import { SHOP_CATALOG, type ShopCategory } from '#lib/sim/shop.js';
+	import { countUnreadChats, ensureChatThreads } from '#lib/sim/chats.js';
 	import { ensureRelationships, NPC_CONTACTS } from '#lib/sim/social.js';
 	import { evaluateStoryProgress } from '#lib/sim/stories.js';
 	import type {
 		AuditLogEntry,
+		ChatSenderId,
 		ExecutiveAudit,
 		GameState,
 		MarketAssetId,
@@ -53,6 +55,8 @@
 		onMarketSellAll: () => void;
 		onPayDebt: (amount: number) => void;
 		onNpcAction: (npcId: NpcId, actionId: 'chat' | 'hangout' | 'perk') => void;
+		onChatReply: (threadId: ChatSenderId, replyId: string) => void;
+		onChatRead: (threadId: ChatSenderId) => void;
 		onSwitchSlot: (slot: 1 | 2 | 3) => void;
 		onOpenReceipt: () => void;
 	}
@@ -77,6 +81,8 @@
 		onMarketSellAll,
 		onPayDebt,
 		onNpcAction,
+		onChatReply,
+		onChatRead,
 		onSwitchSlot,
 		onOpenReceipt
 	}: Props = $props();
@@ -84,8 +90,19 @@
 	let shopTab = $state<ShopCategory>('delivery');
 	let marketFilter = $state<'all' | MarketAssetKind>('all');
 	let statsSubTab = $state<'overview' | 'friends' | 'saves'>('overview');
+	let activeChatId = $state<ChatSenderId | null>(null);
 
 	const relationships = $derived(ensureRelationships(game));
+	const chatThreads = $derived(ensureChatThreads(game));
+	const unreadChatCount = $derived(countUnreadChats(game));
+	const activeChatThread = $derived(
+		activeChatId ? (chatThreads.find((t) => t.id === activeChatId) ?? null) : null
+	);
+	const activeNpcMeta = $derived(
+		activeChatId && activeChatId !== 'rival'
+			? (NPC_CONTACTS.find((c) => c.id === activeChatId) ?? null)
+			: null
+	);
 
 	const shopItemsForTab = $derived(SHOP_CATALOG.filter((item) => item.category === shopTab));
 	const market = $derived(ensureMarketState(game));
@@ -433,7 +450,7 @@
 											Owned
 										</span>
 									{:else}
-										{#if item.payLaterEligible}
+										{#if item.payLaterEligible && !game.hardcoreMode}
 											<button
 												type="button"
 												title="Split into 4 installments via PayLater365 (high interest if unpaid)"
@@ -699,23 +716,31 @@
 					</div>
 				</ScrollArea>
 			{:else if activeTab === 'stats'}
-				<!-- Stats Sub-Tabs: Overview | Friends | Saves -->
+				<!-- Stats Sub-Tabs: Overview | Chats | Saves -->
 				<div class="mb-2.5 grid grid-cols-3 gap-1.5">
 					{#each [
 						{ id: 'overview' as const, label: 'Overview', icon: 'chart-line' as const },
-						{ id: 'friends' as const, label: 'Friends', icon: 'users' as const },
+						{ id: 'friends' as const, label: 'Chats', icon: 'users' as const },
 						{ id: 'saves' as const, label: 'Saves', icon: 'save' as const }
 					] as sub (sub.id)}
 						<button
 							type="button"
-							onclick={() => (statsSubTab = sub.id)}
+							onclick={() => {
+								statsSubTab = sub.id;
+								if (sub.id !== 'friends') activeChatId = null;
+							}}
 							class={cn(
-								'flex min-h-8 items-center justify-center gap-1 py-1 text-[10px] uppercase',
+								'relative flex min-h-8 items-center justify-center gap-1 py-1 text-[10px] uppercase',
 								statsSubTab === sub.id ? 'pixel-btn-blue' : 'pixel-btn'
 							)}
 						>
 							<PixelIcon name={sub.icon} class="size-3.5" />
 							{sub.label}
+							{#if sub.id === 'friends' && unreadChatCount > 0}
+								<span class="metric-num ml-0.5 rounded-full bg-system-red px-1.5 py-0 text-[9px] text-white">
+									{unreadChatCount}
+								</span>
+							{/if}
 						</button>
 					{/each}
 				</div>
@@ -927,32 +952,91 @@
 						</div>
 					</ScrollArea>
 				{:else if statsSubTab === 'friends'}
-					<ScrollArea class="min-h-0 flex-1 pr-2">
-						<div class="flex flex-col gap-2.5">
-							{#each NPC_CONTACTS as npc (npc.id)}
-								{@const rel = relationships[npc.id]}
-								{@const contactedToday = rel.lastContactDay >= game.day}
-								<div class="pixel-inset flex flex-col gap-2 p-2.5">
-									<div class="flex items-start gap-2.5">
-										<SenderAvatar platform={npc.platform} handle={npc.handle} />
-										<div class="min-w-0 flex-1">
-											<div class="flex items-center justify-between gap-2">
-												<span class="truncate text-xs uppercase text-foreground">{npc.name}</span>
-												<span class="metric-num shrink-0 text-[10px] text-primary">
-													Bond {rel.bond}/100
-												</span>
-											</div>
-											<div class="text-[10px] uppercase text-muted-foreground">{npc.role}</div>
-											<div class="mt-1 h-1.5 w-full border border-border bg-muted">
-												<div class="h-full bg-primary" style={`width: ${rel.bond}%;`}></div>
-											</div>
-										</div>
+					{#if activeChatThread}
+						<!-- Active iOS Message Thread View -->
+						<div class="mb-2 flex items-center justify-between gap-2 border-b border-border/25 pb-2">
+							<button
+								type="button"
+								onclick={() => (activeChatId = null)}
+								class="pixel-btn flex h-7 items-center gap-1 px-2 text-[10px] uppercase"
+							>
+								<PixelIcon name="chevron-left" class="size-3" />
+								Inbox
+							</button>
+							<div class="flex min-w-0 items-center gap-2">
+								<SenderAvatar
+									platform={activeChatThread.platform}
+									handle={activeChatThread.handle}
+									class="size-7 shrink-0"
+								/>
+								<div class="min-w-0">
+									<div class="truncate text-xs uppercase text-foreground">{activeChatThread.name}</div>
+									<div class="text-[9px] uppercase text-muted-foreground">
+										{activeChatThread.role}
+										{#if activeNpcMeta}
+											· Bond {relationships[activeNpcMeta.id].bond}/100
+										{/if}
 									</div>
+								</div>
+							</div>
+						</div>
 
-									<p class="apple-caption text-muted-foreground">{npc.bio}</p>
+						<ScrollArea class="min-h-0 flex-1 pr-2">
+							<div class="flex flex-col gap-2 pb-2">
+								{#each activeChatThread.messages as msg (msg.id)}
+									<div
+										class={cn(
+											'flex flex-col gap-0.5',
+											msg.from === 'player' ? 'items-end' : 'items-start'
+										)}
+									>
+										<div
+											class={cn(
+												'max-w-[85%] px-2.5 py-2 text-[11px] leading-snug',
+												msg.from === 'player'
+													? 'rounded-2xl rounded-br-sm bg-primary text-white'
+													: 'rounded-2xl rounded-bl-sm border border-border/35 bg-secondary text-foreground'
+											)}
+										>
+											{msg.text}
+										</div>
+										<span class="metric-num px-1 text-[9px] uppercase text-muted-foreground">
+											Day {msg.day}
+										</span>
+									</div>
+								{/each}
 
-									<div class="flex flex-col gap-1.5 border-t border-border/20 pt-2">
-										{#each npc.actions as act (act.id)}
+								<!-- Branching iMessage Reply Choices -->
+								{#if activeChatThread.pendingReplies && activeChatThread.pendingReplies.length > 0}
+									<div class="mt-2 flex flex-col gap-1.5 border-t border-border/25 pt-2">
+										<span class="text-[9px] uppercase text-primary">Choose Reply</span>
+										{#each activeChatThread.pendingReplies as reply (reply.id)}
+											<button
+												type="button"
+												disabled={busyAction !== null}
+												onclick={() => onChatReply(activeChatThread.id, reply.id)}
+												class="pixel-btn-blue flex flex-col items-start gap-0.5 px-2.5 py-2 text-left disabled:opacity-45"
+											>
+												<span class="text-[11px] leading-snug">{reply.label}</span>
+												<span class="metric-num text-[9px] opacity-85">{reply.effectHint}</span>
+											</button>
+										{/each}
+									</div>
+								{/if}
+
+								<!-- Daily Friend Hangout & Bond Perk Actions -->
+								{#if activeNpcMeta}
+									{@const rel = relationships[activeNpcMeta.id]}
+									{@const contactedToday = rel.lastContactDay >= game.day}
+									<div class="pixel-inset mt-2 flex flex-col gap-1.5 p-2.5">
+										<div class="flex items-center justify-between text-[9px] uppercase">
+											<span class="text-primary">Hangouts &amp; Bond Perks</span>
+											<span class="metric-num text-muted-foreground">Bond {rel.bond}/100</span>
+										</div>
+										<div class="h-1.5 w-full border border-border bg-muted">
+											<div class="h-full bg-primary" style={`width: ${rel.bond}%;`}></div>
+										</div>
+										{#each activeNpcMeta.actions as act (act.id)}
 											{@const isPerk = act.id === 'perk'}
 											{@const perkLocked = Boolean(act.minBond && rel.bond < act.minBond)}
 											{@const perkCd = act.perkCooldownDays ?? 4}
@@ -964,9 +1048,9 @@
 												perkLocked ||
 												perkWait > 0 ||
 												cantAfford}
-											<div class="flex items-center justify-between gap-2">
+											<div class="flex items-center justify-between gap-2 pt-1">
 												<div class="min-w-0">
-													<div class="text-[11px] uppercase text-foreground">{act.label}</div>
+													<div class="text-[10px] uppercase text-foreground">{act.label}</div>
 													<div class="metric-num text-[9px] text-muted-foreground">
 														{act.effectLabel}
 													</div>
@@ -974,20 +1058,20 @@
 												<button
 													type="button"
 													disabled={isDisabled}
-													onclick={() => onNpcAction(npc.id, act.id)}
+													onclick={() => onNpcAction(activeNpcMeta.id, act.id)}
 													class={cn(
-														'metric-num min-h-8 shrink-0 px-2.5 py-1 text-[10px] uppercase disabled:opacity-40',
+														'metric-num min-h-8 shrink-0 px-2 py-0.5 text-[10px] uppercase disabled:opacity-40',
 														isPerk ? 'pixel-btn-green' : act.cost > 0 ? 'pixel-btn-blue' : 'pixel-btn'
 													)}
 												>
 													{#if !isPerk && contactedToday}
-														Done Today
+														Done
 													{:else if perkLocked}
 														Bond {act.minBond}+
 													{:else if perkWait > 0}
-														Wait {perkWait}d
+														{perkWait}d
 													{:else if cantAfford}
-														Need ${act.cost}
+														${act.cost}
 													{:else if act.cost > 0}
 														${act.cost}
 													{:else}
@@ -997,10 +1081,62 @@
 											</div>
 										{/each}
 									</div>
-								</div>
-							{/each}
-						</div>
-					</ScrollArea>
+								{/if}
+							</div>
+						</ScrollArea>
+					{:else}
+						<!-- iOS Messages Inbox List (Rival + Maya + Kyle + Mom) -->
+						<ScrollArea class="min-h-0 flex-1 pr-2">
+							<div class="flex flex-col gap-2">
+								{#each chatThreads as thread (thread.id)}
+									{@const lastMsg = thread.messages[thread.messages.length - 1]}
+									{@const hasPending = Boolean(thread.pendingReplies && thread.pendingReplies.length > 0)}
+									<button
+										type="button"
+										onclick={() => {
+											activeChatId = thread.id;
+											if (thread.unread) onChatRead(thread.id);
+										}}
+										class={cn(
+											'pixel-inset flex items-start gap-2.5 p-2.5 text-left transition-colors hover:bg-secondary/70',
+											(thread.unread || hasPending) && 'border-primary bg-primary/5'
+										)}
+									>
+										<div class="relative shrink-0">
+											<SenderAvatar platform={thread.platform} handle={thread.handle} />
+											{#if thread.unread || hasPending}
+												<span class="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-system-red ring-2 ring-background"></span>
+											{/if}
+										</div>
+										<div class="min-w-0 flex-1">
+											<div class="flex items-center justify-between gap-2">
+												<span class="truncate text-xs uppercase text-foreground">{thread.name}</span>
+												<span
+													class={cn(
+														'metric-num shrink-0 text-[9px] uppercase',
+														hasPending ? 'text-system-red' : 'text-primary'
+													)}
+												>
+													{hasPending
+														? 'Reply!'
+														: thread.id === 'rival'
+															? 'Rival'
+															: `Bond ${relationships[thread.id].bond}`}
+												</span>
+											</div>
+											<div class="text-[9px] uppercase text-muted-foreground">{thread.role}</div>
+											{#if lastMsg}
+												<p class="mt-1 line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+													{lastMsg.from === 'player' ? 'You: ' : ''}{lastMsg.text}
+												</p>
+											{/if}
+										</div>
+										<PixelIcon name="chevron-right" class="mt-2 size-3.5 shrink-0 text-muted-foreground" />
+									</button>
+								{/each}
+							</div>
+						</ScrollArea>
+					{/if}
 				{:else}
 					<!-- Local 3 Save Slots Manager -->
 					<div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
@@ -1154,7 +1290,7 @@
 					aria-selected={activeTab === 'stats'}
 					onclick={() => (activeTab = 'stats')}
 					class={cn(
-						'flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl text-[9px] uppercase transition-colors',
+						'relative flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl text-[9px] uppercase transition-colors',
 						activeTab === 'stats'
 							? 'bg-primary text-white'
 							: 'text-muted-foreground hover:text-foreground'
@@ -1162,6 +1298,9 @@
 				>
 					<PixelIcon name="chart-line" class="size-3.5" />
 					Stats
+					{#if unreadChatCount > 0}
+						<span class="absolute top-1 right-2 size-2 rounded-full bg-system-red"></span>
+					{/if}
 				</button>
 				<button
 					type="button"

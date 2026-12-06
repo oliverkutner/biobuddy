@@ -21,6 +21,7 @@
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import {
+		applyLocalChatReply,
 		applyLocalDecision,
 		applyLocalDilemmaChoice,
 		applyLocalDropHabit,
@@ -35,6 +36,7 @@
 		applyLocalWorkGig,
 		listSaveSlots,
 		loadMetaProfile,
+		markLocalChatRead,
 		markLocalStoryIntroSeen,
 		persistLocalTickState,
 		syncMetaProfile,
@@ -65,10 +67,17 @@
 		sellAllMarketAssets,
 		sellMarketAsset
 	} from '#lib/sim/markets.js';
+	import {
+		computeEndingArchetype,
+		countUnreadChats,
+		markChatThreadRead,
+		replyToChat
+	} from '#lib/sim/chats.js';
 	import { interactWithNpc, WEATHER_META } from '#lib/sim/social.js';
 	import { evaluateStoryProgress, getTimeWindowBuff } from '#lib/sim/stories.js';
 	import type {
 		AuditLogEntry,
+		ChatSenderId,
 		DailyRecap,
 		ExecutiveAudit,
 		GameState,
@@ -468,6 +477,8 @@
 	const hudOnDarkBackdrop = $derived(isDark || isNightClock);
 	const portfolioSummary = $derived(computePortfolioSummary(ensureMarketState(game)));
 	const storyProgress = $derived(evaluateStoryProgress(game));
+	const unreadChats = $derived(countUnreadChats(game));
+	const endingArchetype = $derived(computeEndingArchetype(game));
 	const upcomingBills = $derived(getUpcomingBills(game));
 	const nextBillPreview = $derived.by(() => {
 		const { schedule, utilityInDays, rentInDays } = upcomingBills;
@@ -1124,6 +1135,56 @@
 		showThought(reaction, 3800);
 	}
 
+	function handleChatReply(threadId: ChatSenderId, replyId: string) {
+		if (busyAction !== null) return;
+		errorText = null;
+		const prev = game;
+
+		let reaction: string;
+		let wasBlocked: boolean;
+		if (storageMode === 'local') {
+			const res = applyLocalChatReply({ state: game, snapshots, audits, feed }, threadId, replyId);
+			reaction = res.reaction;
+			wasBlocked = Boolean(res.blocked);
+			if (!res.blocked) {
+				spawnPopups(prev, res.data.state);
+				game = res.data.state;
+				audits = res.data.audits;
+			}
+		} else {
+			const res = replyToChat(game, threadId, replyId);
+			reaction = res.reaction;
+			wasBlocked = Boolean(res.blocked);
+			if (!res.blocked) {
+				spawnPopups(prev, res.state);
+				game = res.state;
+			}
+		}
+
+		if (wasBlocked) retroSfx.playBlocked();
+		else retroSfx.playAdopt();
+
+		showThought(reaction, 3800);
+	}
+
+	function handleChatRead(threadId: ChatSenderId) {
+		if (storageMode === 'local') {
+			const next = markLocalChatRead({ state: game, snapshots, audits, feed }, threadId);
+			game = next.state;
+		} else {
+			game = markChatThreadRead(game, threadId);
+		}
+	}
+
+	async function handleSleepNight() {
+		if (busyAction !== null) return;
+		if (currentHour < 23) {
+			// Early bedtime Deep Sleep Bio-Age bonus!
+			game = { ...game, bioAge: Math.max(18, Math.round(((game.bioAge ?? 30) - 0.25) * 10) / 10) };
+		}
+		await handleFastForward(1);
+	}
+
 	function handleQuickRoomAction(objectId: RoomObjectId) {
 		actionTrigger = { id: objectId, seq: ++actionTriggerSeq };
 		handleRoomObjectClick(objectId);
@@ -1227,6 +1288,9 @@
 			roomScenario={game.avatar.budgetPreset}
 			hourOfDay={currentHour}
 			weather={currentWeather}
+			flowActive={(game.flowStreak ?? 0) >= 2}
+			projectShipped={Boolean(game.projectShipped)}
+			completedTrophiesCount={metaProfile.completedScenarios.length}
 			onObjectClick={handleRoomObjectClick}
 			onObjectHover={(id: RoomObjectId | null) => {
 				hoveredRoomObj = id;
@@ -1298,14 +1362,37 @@
 		</div>
 
 		<div class="grid grid-cols-2 gap-1 sm:grid-cols-4">
-			{#each [1, 7, 30, 180] as const as jumpDays (jumpDays)}
+			{#if currentHour >= 19}
+				<button
+					type="button"
+					disabled={busyAction !== null}
+					title={currentHour < 23 ? 'Sleep early for -0.25y Deep Sleep Bio-Age bonus!' : 'Sleep to start tomorrow'}
+					onclick={() => void handleSleepNight()}
+					class="pixel-btn-blue metric-num flex min-h-8 items-center justify-center gap-1 px-2 py-0.5 text-[10px] uppercase disabled:opacity-45"
+				>
+					<PixelIcon name="moon" class="size-3" />
+					Sleep
+				</button>
+			{:else}
+				<button
+					type="button"
+					disabled={busyAction !== null}
+					onclick={() => handleFastForward(1)}
+					class="pixel-btn-blue metric-num flex min-h-8 items-center justify-center gap-0.5 px-2 py-0.5 text-[11px] uppercase disabled:opacity-45"
+				>
+					{#if busyAction === 'ff:1'}
+						<Spinner class="size-3" />
+					{/if}
+					+1D
+				</button>
+			{/if}
+			{#each [7, 30, 180] as const as jumpDays (jumpDays)}
 				<button
 					type="button"
 					disabled={busyAction !== null}
 					onclick={() => handleFastForward(jumpDays)}
 					class={cn(
-						'metric-num flex min-h-8 items-center justify-center gap-0.5 px-2 py-0.5 text-[11px] uppercase disabled:opacity-45',
-						jumpDays === 1 ? 'pixel-btn-blue' : 'pixel-btn',
+						'pixel-btn metric-num flex min-h-8 items-center justify-center gap-0.5 px-2 py-0.5 text-[11px] uppercase disabled:opacity-45',
 						(jumpDays === 30 || jumpDays === 180) && 'hidden sm:flex'
 					)}
 				>
@@ -1620,6 +1707,7 @@
 								canAffordCash={toastCard.upfrontCost <= 0 || game.cash >= toastCard.upfrontCost}
 								{busyAction}
 								bsImmunity={game.bsImmunity ?? 0}
+								hardcoreMode={Boolean(game.hardcoreMode)}
 								onDecide={handleDecision}
 								onInspect={handleInspectToast}
 							/>
@@ -1669,6 +1757,7 @@
 									canAffordCash={activeToast.upfrontCost <= 0 || game.cash >= activeToast.upfrontCost}
 									{busyAction}
 									bsImmunity={game.bsImmunity ?? 0}
+									hardcoreMode={Boolean(game.hardcoreMode)}
 									onDecide={handleDecision}
 									onInspect={handleInspectToast}
 								/>
@@ -1754,11 +1843,16 @@
 			</button>
 			<button
 				type="button"
-				onclick={() => openPhone(phoneTab)}
-				class="pixel-btn-blue flex min-h-10 items-center gap-2 px-3.5 py-1.5 text-xs uppercase"
+				onclick={() => openPhone(unreadChats > 0 ? 'stats' : phoneTab)}
+				class="pixel-btn-blue relative flex min-h-10 items-center gap-2 px-3.5 py-1.5 text-xs uppercase"
 			>
 				<PixelIcon name="smartphone" class="size-4" />
 				Phone
+				{#if unreadChats > 0}
+					<span class="metric-num bg-system-red px-1.5 py-0.5 text-[9px] text-white">
+						{unreadChats}
+					</span>
+				{/if}
 			</button>
 			<button
 				type="button"
@@ -1868,11 +1962,16 @@
 			</button>
 			<button
 				type="button"
-				onclick={() => openPhone(phoneTab)}
-				class="pixel-btn-blue col-span-2 flex min-h-11 items-center justify-center gap-1.5 text-xs uppercase"
+				onclick={() => openPhone(unreadChats > 0 ? 'stats' : phoneTab)}
+				class="pixel-btn-blue relative col-span-2 flex min-h-11 items-center justify-center gap-1.5 text-xs uppercase"
 			>
 				<PixelIcon name="smartphone" class="size-4" />
 				Phone
+				{#if unreadChats > 0}
+					<span class="metric-num bg-system-red px-1.5 py-0 text-[9px] text-white">
+						{unreadChats}
+					</span>
+				{/if}
 			</button>
 			<button
 				type="button"
@@ -1929,6 +2028,8 @@
 	onMarketSellAll={handleMarketSellAll}
 	onPayDebt={(amount: number) => void handlePayDebt(amount)}
 	onNpcAction={handleNpcAction}
+	onChatReply={handleChatReply}
+	onChatRead={handleChatRead}
 	onSwitchSlot={(slot: 1 | 2 | 3) => onSwitchSlot?.(slot)}
 	onOpenReceipt={() => (receiptOpen = true)}
 />
@@ -2193,6 +2294,19 @@
 				</span>
 			</div>
 			<Dialog.Title class="apple-title pt-1 uppercase">{endTitle}</Dialog.Title>
+			{#if isWin}
+				<div class="mt-1 flex items-center gap-2">
+					<span class="bg-primary px-2 py-0.5 text-[10px] uppercase text-white">
+						{endingArchetype.title}
+					</span>
+					{#if game.hardcoreMode}
+						<span class="bg-system-red px-2 py-0.5 text-[10px] uppercase text-white">
+							HARDCORE
+						</span>
+					{/if}
+				</div>
+				<p class="pt-1 text-[11px] text-primary">{endingArchetype.tagline}</p>
+			{/if}
 			<Dialog.Description class="pt-1 text-xs leading-relaxed text-foreground">
 				{endEpilogue}
 			</Dialog.Description>
@@ -2390,7 +2504,7 @@
 					Skip
 				</button>
 
-				{#if inspectedToast.payLaterEligible && inspectedToast.upfrontCost > 0}
+				{#if inspectedToast.payLaterEligible && inspectedToast.upfrontCost > 0 && !game.hardcoreMode}
 					<button
 						type="button"
 						disabled={busyAction !== null}

@@ -45,6 +45,9 @@
 		roomScenario?: BudgetPreset;
 		hourOfDay?: number;
 		weather?: WeatherKind;
+		flowActive?: boolean;
+		projectShipped?: boolean;
+		completedTrophiesCount?: number;
 		onObjectClick?: (id: RoomObjectId) => void;
 		onObjectHover?: (id: RoomObjectId | null) => void;
 		pointerX?: number;
@@ -80,6 +83,9 @@
 		roomScenario = 'mid-burnout',
 		hourOfDay = 9,
 		weather = 'sunny',
+		flowActive = false,
+		projectShipped = false,
+		completedTrophiesCount = 0,
 		onObjectClick,
 		onObjectHover,
 		pointerX = 0,
@@ -767,6 +773,18 @@
 			<T.MeshBasicMaterial color="#09090d" transparent opacity={isDark || isNight ? 0.48 : 0.18} />
 		</T.Mesh>
 
+		<!-- Flow State Golden/Blue Aura Ring Around Feet When 2+ Day Streak Is Active -->
+		{#if flowActive}
+			<T.Mesh rotation={[-Math.PI / 2, 0, 0]} position={[charX, 0.012, charZ + 0.02]}>
+				<T.RingGeometry args={[0.36, 0.44, 12]} />
+				<T.MeshBasicMaterial color="#007aff" transparent opacity={0.85} />
+			</T.Mesh>
+			<T.Mesh rotation={[-Math.PI / 2, 0, 0]} position={[charX, 0.014, charZ + 0.02]}>
+				<T.RingGeometry args={[0.45, 0.49, 12]} />
+				<T.MeshBasicMaterial color="#facc15" transparent opacity={0.7} />
+			</T.Mesh>
+		{/if}
+
 		<!-- Back Studio Wall + Baseboard Trim -->
 		<T.Mesh position={[0, 2.5, -2.2]}>
 			<T.PlaneGeometry args={[16, 5.2]} />
@@ -1187,6 +1205,63 @@
 					<T.Mesh position={[0.2, 0.14, 0]}>
 						<T.IcosahedronGeometry args={[0.075, 0]} />
 						<T.MeshToonMaterial color="#22c55e" gradientMap={toonGradient} />
+					</T.Mesh>
+				</T.Group>
+			{/if}
+
+			{#if completedTrophiesCount > 0}
+				<!-- Persistent 3D Trophy Shelf (1 Golden Cup per Scenario Cleared Across Runs) -->
+				<T.Group position={[rightWallX, 1.16, -2.06]}>
+					<T.Mesh position={[0, 0, 0]}>
+						<T.BoxGeometry args={[0.78, 0.04, 0.18]} />
+						<T.MeshToonMaterial color="#18181b" gradientMap={toonGradient} />
+					</T.Mesh>
+					{#each Array.from({ length: Math.min(6, completedTrophiesCount) }, (_, i) => i) as tIdx (tIdx)}
+						{@const tx = -0.28 + tIdx * 0.112}
+						<T.Group position={[tx, 0.02, 0]}>
+							<T.Mesh position={[0, 0.02, 0]}>
+								<T.BoxGeometry args={[0.06, 0.03, 0.06]} />
+								<T.MeshToonMaterial color="#475569" gradientMap={toonGradient} />
+							</T.Mesh>
+							<T.Mesh position={[0, 0.06, 0]}>
+								<T.BoxGeometry args={[0.025, 0.05, 0.025]} />
+								<T.MeshToonMaterial color="#f59e0b" gradientMap={toonGradient} />
+							</T.Mesh>
+							<T.Mesh position={[0, 0.11, 0]}>
+								<T.BoxGeometry args={[0.07, 0.07, 0.07]} />
+								<T.MeshBasicMaterial color="#facc15" />
+							</T.Mesh>
+						</T.Group>
+					{/each}
+				</T.Group>
+			{/if}
+
+			{#if projectShipped}
+				<!-- Shipped Main Project Glowing Revenue Plaque on Back-Left Wall -->
+				<T.Group position={[posterX, 1.02, -2.14]}>
+					<T.Mesh>
+						<T.BoxGeometry args={[0.62, 0.24, 0.035]} />
+						<T.MeshToonMaterial color="#18181b" gradientMap={toonGradient} />
+					</T.Mesh>
+					<T.Mesh position={[0, 0, 0.02]}>
+						<T.PlaneGeometry args={[0.56, 0.18]} />
+						<T.MeshBasicMaterial color="#052e16" />
+					</T.Mesh>
+					<T.Mesh position={[-0.16, -0.02, 0.026]}>
+						<T.BoxGeometry args={[0.06, 0.06, 0.01]} />
+						<T.MeshBasicMaterial color="#22c55e" />
+					</T.Mesh>
+					<T.Mesh position={[-0.06, 0, 0.026]}>
+						<T.BoxGeometry args={[0.06, 0.1, 0.01]} />
+						<T.MeshBasicMaterial color="#4ade80" />
+					</T.Mesh>
+					<T.Mesh position={[0.04, 0.02, 0.026]}>
+						<T.BoxGeometry args={[0.06, 0.14, 0.01]} />
+						<T.MeshBasicMaterial color="#22c55e" />
+					</T.Mesh>
+					<T.Mesh position={[0.17, 0, 0.026]}>
+						<T.BoxGeometry args={[0.12, 0.08, 0.01]} />
+						<T.MeshBasicMaterial color="#facc15" />
 					</T.Mesh>
 				</T.Group>
 			{/if}

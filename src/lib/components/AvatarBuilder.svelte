@@ -44,7 +44,7 @@
 		isSubmitting: boolean;
 		serverError: string | null;
 		onBackToAccount: () => void;
-		onComplete: (avatar: AvatarBuilderOutput) => Promise<void> | void;
+		onComplete: (avatar: AvatarBuilderOutput, hardcoreMode: boolean) => Promise<void> | void;
 	}
 
 	let {
@@ -58,6 +58,7 @@
 	let step = $state<1 | 2 | 3>(1);
 	let manualZoom = $state<'auto' | 'full' | 'closeup'>('auto');
 	let focusZone = $state<'room' | 'face'>('room');
+	let hardcoreMode = $state(false);
 
 	const initialDisplayName = untrack(() =>
 		accountHandle === 'guest_subject' ? 'Alex' : accountHandle
@@ -272,13 +273,16 @@
 	}
 
 	const handleSubmit: SubmitHandler<typeof AvatarBuilderSchema> = async (output) => {
-		await onComplete({
-			...output,
-			bodyType: liveBodyType,
-			heightCm: liveHeightCm,
-			muscle: liveMuscle,
-			bodyFat: liveBodyFat
-		});
+		await onComplete(
+			{
+				...output,
+				bodyType: liveBodyType,
+				heightCm: liveHeightCm,
+				muscle: liveMuscle,
+				bodyFat: liveBodyFat
+			},
+			hardcoreMode
+		);
 	};
 </script>
 
@@ -803,6 +807,30 @@
 							<span>Slots: {activeBudgetMeta.maxSlots}</span>
 							<span>Cap: {activeBudgetMeta.frictionTolerance}m/d</span>
 						</div>
+					</div>
+
+					<!-- Optional Hardcore Mode Modifier -->
+					<div class="pixel-inset flex items-center justify-between gap-3 p-3.5 text-xs">
+						<div class="min-w-0">
+							<div class="flex items-center gap-1.5 uppercase text-foreground">
+								<PixelIcon name="fire-solid" class="size-3.5 text-system-red" />
+								Hardcore Challenge Mode
+							</div>
+							<p class="apple-caption mt-0.5 text-muted-foreground">
+								No Pay-in-4 credit safety net · 1.4x higher bills · Stamped on your Life Receipt.
+							</p>
+						</div>
+						<button
+							type="button"
+							aria-pressed={hardcoreMode}
+							onclick={() => (hardcoreMode = !hardcoreMode)}
+							class={cn(
+								'min-h-9 shrink-0 px-3 py-1 text-[10px] uppercase',
+								hardcoreMode ? 'pixel-btn-red' : 'pixel-btn'
+							)}
+						>
+							{hardcoreMode ? 'ON' : 'OFF'}
+						</button>
 					</div>
 				</UiField.FieldGroup>
 			{/if}

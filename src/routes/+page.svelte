@@ -73,14 +73,14 @@
 		}
 	}
 
-	function handleFinishAvatar(avatar: AvatarBuilderOutput) {
+	function handleFinishAvatar(avatar: AvatarBuilderOutput, hardcoreMode = false) {
 		if (!pendingAccount) return;
 		isSubmittingOnboarding = true;
 		onboardingError = null;
 
 		try {
 			// Avatar creation & simulation run locally in the browser — zero Cloudflare quota used
-			const result = createLocalRun(pendingAccount, avatar);
+			const result = createLocalRun(pendingAccount, avatar, hardcoreMode);
 			if (!result.ok) {
 				onboardingError = result.error;
 				return;

@@ -40,6 +40,9 @@
 		roomScenario?: BudgetPreset;
 		hourOfDay?: number;
 		weather?: WeatherKind;
+		flowActive?: boolean;
+		projectShipped?: boolean;
+		completedTrophiesCount?: number;
 		onObjectClick?: (id: RoomObjectId) => void;
 		onObjectHover?: (id: RoomObjectId | null) => void;
 		pixelDpr?: number;
@@ -75,6 +78,9 @@
 		roomScenario = 'mid-burnout',
 		hourOfDay = 9,
 		weather = 'sunny',
+		flowActive = false,
+		projectShipped = false,
+		completedTrophiesCount = 0,
 		onObjectClick,
 		onObjectHover,
 		pixelDpr = 0.34,
@@ -190,6 +196,9 @@
 				{roomScenario}
 				{hourOfDay}
 				{weather}
+				{flowActive}
+				{projectShipped}
+				{completedTrophiesCount}
 				{onObjectClick}
 				onObjectHover={handleHover}
 				{pointerX}
