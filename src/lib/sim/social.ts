@@ -323,8 +323,11 @@ export function interactWithNpc(
 		}
 	}
 
+	// Seeing people takes time: a text is quick, a hangout eats the afternoon
+	const hoursSpent = actionId === 'hangout' ? 2 : 0.5;
 	const next: GameState = {
 		...prev,
+		hourOfDay: Math.min(23.5, (prev.hourOfDay ?? 8) + hoursSpent),
 		cash,
 		vitality,
 		energy,

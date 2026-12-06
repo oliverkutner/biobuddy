@@ -6,10 +6,14 @@ import {
 	type Expression,
 	type HairColor,
 	type HairStyle,
-	type Outfit
+	type Outfit,
+	type Pants,
+	type Shoes
 } from '#lib/schemas/onboarding.js';
-import { performWorkGig } from '#lib/sim/bills.js';
-import { BUDGET_PRESETS } from '#lib/sim/deck.js';
+import { applyHoursSpent, performWorkGig } from '#lib/sim/bills.js';
+import { BUDGET_PRESETS, NOTIFICATION_MAP } from '#lib/sim/deck.js';
+import { getRoomStyle, type RoomStyle } from '#lib/room/decor.js';
+import { decisionPathTags, recordPath, type PathTag } from '#lib/sim/path.js';
 import {
 	applyDecision,
 	createInitialGameState,
@@ -20,20 +24,19 @@ import {
 	purchaseShopItem,
 	useRoomObject
 } from '#lib/sim/engine.js';
-import {
-	computeUpdatedMeta,
-	resolveLifeDilemma,
-	type AchievementMeta
-} from '#lib/sim/events.js';
+import { computeUpdatedMeta, resolveLifeDilemma, type AchievementMeta } from '#lib/sim/events.js';
 import {
 	buyMarketAsset,
 	ensureMarketState,
+	MARKET_ASSET_MAP,
 	sellAllMarketAssets,
 	sellMarketAsset
 } from '#lib/sim/markets.js';
+import { ensureChatThreads, markChatThreadRead, replyToChat } from '#lib/sim/chats.js';
 import { ensureRelationships, interactWithNpc } from '#lib/sim/social.js';
 import type {
 	AuditLogEntry,
+	ChatSenderId,
 	ExecutiveAudit,
 	GameState,
 	MarketAssetId,
@@ -106,7 +109,10 @@ export function loadLocalSlot(slot: 1 | 2 | 3): StoredRunData | null {
 			flowStreak: parsed.state.flowStreak ?? 0,
 			bsImmunity: parsed.state.bsImmunity ?? 0,
 			projectProgress: parsed.state.projectProgress ?? 0,
-			projectShipped: parsed.state.projectShipped ?? false
+			projectShipped: parsed.state.projectShipped ?? false,
+			chatThreads: ensureChatThreads(parsed.state),
+			clearedActCheckpoints: parsed.state.clearedActCheckpoints ?? [],
+			hardcoreMode: Boolean(parsed.state.hardcoreMode)
 		};
 		return {
 			state: hydratedState,
@@ -164,7 +170,9 @@ export function listSaveSlots(): SaveSlotSummary[] {
 
 export function createLocalRun(
 	account: v.InferOutput<typeof AccountPayloadSchema>,
-	avatar: AvatarBuilderOutput
+	avatar: AvatarBuilderOutput,
+	hardcoreMode = false,
+	dailySeed?: string
 ): { ok: true; data: StoredRunData } | { ok: false; error: string } {
 	const parsed = v.safeParse(CompleteOnboardingSchema, { account, avatar });
 	if (!parsed.success) {
@@ -183,7 +191,10 @@ export function createLocalRun(
 			? `player_${crypto.randomUUID()}`
 			: `player_${Date.now()}`;
 
-	const { state, initialSnapshot } = createInitialGameState({ runId, playerId }, parsed.output);
+	const { state, initialSnapshot } = createInitialGameState({ runId, playerId }, parsed.output, {
+		dailySeed
+	});
+	state.hardcoreMode = hardcoreMode;
 	const feed = getFeedNotifications(state, 4);
 
 	const data: StoredRunData = {
@@ -196,12 +207,25 @@ export function createLocalRun(
 	return { ok: true, data };
 }
 
+/** Tag a successful action's resulting state with choice-path tags (blocked actions stay untagged) */
+function withPath<T extends { state: GameState; blocked?: boolean }>(
+	result: T,
+	tags: readonly PathTag[]
+): T {
+	if (result.blocked || tags.length === 0) return result;
+	return { ...result, state: recordPath(result.state, tags) };
+}
+
 export function applyLocalDecision(
 	current: StoredRunData,
 	cardId: string,
 	action: 'adopt' | 'adopt_paylater' | 'dismiss'
-): StoredRunData {
-	const result = applyDecision(current.state, cardId, action);
+): StoredRunData & { note: string } {
+	const card = NOTIFICATION_MAP.get(cardId);
+	const result = withPath(
+		applyDecision(current.state, cardId, action),
+		card ? decisionPathTags(card, action) : []
+	);
 	const snapshots = result.snapshot
 		? [...current.snapshots, result.snapshot].slice(-80)
 		: current.snapshots;
@@ -223,7 +247,7 @@ export function applyLocalDecision(
 		feed
 	};
 	saveLocalRun(next);
-	return next;
+	return { ...next, note: result.note };
 }
 
 export function applyLocalFastForward(
@@ -277,7 +301,7 @@ export function applyLocalDropHabit(current: StoredRunData, habitId: string): St
 }
 
 export function applyLocalPayDebt(current: StoredRunData, amount: number): StoredRunData {
-	const result = payDownDebt(current.state, amount);
+	const result = withPath(payDownDebt(current.state, amount), ['cash']);
 	const snapshots = [...current.snapshots, result.snapshot].slice(-80);
 	const auditEntry: AuditLogEntry = {
 		id: `audit_${Date.now()}_pay`,
@@ -305,7 +329,8 @@ export function applyLocalRoomObject(
 	objectId: RoomObjectId,
 	perfectBonus = false
 ): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
-	const result = useRoomObject(current.state, objectId, perfectBonus);
+	const raw = useRoomObject(current.state, objectId, perfectBonus);
+	const result = raw.blocked ? raw : { ...raw, state: applyHoursSpent(current.state, raw.state) };
 	if (result.blocked) {
 		return {
 			data: current,
@@ -340,7 +365,10 @@ export function applyLocalShopPurchase(
 	itemId: string,
 	usePayLater = false
 ): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
-	const result = purchaseShopItem(current.state, itemId, usePayLater);
+	const result = withPath(
+		purchaseShopItem(current.state, itemId, usePayLater),
+		usePayLater ? ['leverage'] : []
+	);
 	if (result.blocked) {
 		return {
 			data: current,
@@ -375,7 +403,10 @@ export function applyLocalMarketBuy(
 	assetId: MarketAssetId,
 	usdAmount: number
 ): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
-	const result = buyMarketAsset(current.state, assetId, usdAmount);
+	const result = withPath(
+		buyMarketAsset(current.state, assetId, usdAmount),
+		MARKET_ASSET_MAP.get(assetId)?.kind === 'crypto' ? ['hype'] : []
+	);
 	if (result.blocked) {
 		return { data: current, reaction: result.reaction, note: result.note, blocked: true };
 	}
@@ -441,9 +472,13 @@ export function applyLocalMarketSell(
 	};
 }
 
-export function applyLocalMarketSellAll(
-	current: StoredRunData
-): { data: StoredRunData; reaction: string; note: string; realizedPnl: number; blocked?: boolean } {
+export function applyLocalMarketSellAll(current: StoredRunData): {
+	data: StoredRunData;
+	reaction: string;
+	note: string;
+	realizedPnl: number;
+	blocked?: boolean;
+} {
 	const result = sellAllMarketAssets(current.state);
 	if (result.blocked) {
 		return {
@@ -497,7 +532,8 @@ export function applyLocalWorkGig(
 	gigId: WorkGigId,
 	perfectBonus = false
 ): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
-	const result = performWorkGig(current.state, gigId, perfectBonus);
+	const raw = withPath(performWorkGig(current.state, gigId, perfectBonus), ['hustle']);
+	const result = raw.blocked ? raw : { ...raw, state: applyHoursSpent(current.state, raw.state) };
 	if (result.blocked) {
 		return { data: current, reaction: result.reaction, note: result.note, blocked: true };
 	}
@@ -520,15 +556,6 @@ export function applyLocalWorkGig(
 	};
 	saveLocalRun(next);
 	return { data: next, reaction: result.reaction, note: result.note };
-}
-
-export function persistLocalTickState(current: StoredRunData, nextState: GameState): StoredRunData {
-	const next: StoredRunData = {
-		...current,
-		state: nextState
-	};
-	saveLocalRun(next);
-	return next;
 }
 
 export function applyLocalDilemmaChoice(
@@ -562,6 +589,8 @@ export function updateLocalAvatarStyle(
 		hairStyle: HairStyle;
 		hairColor: HairColor;
 		outfit: Outfit;
+		pants: Pants;
+		shoes: Shoes;
 		expression: Expression;
 	}>
 ): StoredRunData {
@@ -579,12 +608,23 @@ export function updateLocalAvatarStyle(
 	return next;
 }
 
+/** Free cosmetic room decor (paint, floor, lighting) */
+export function updateLocalRoomStyle(current: StoredRunData, patch: Partial<RoomStyle>): StoredRunData {
+	const next: StoredRunData = {
+		...current,
+		state: { ...current.state, roomStyle: { ...getRoomStyle(current.state.roomStyle), ...patch } }
+	};
+	saveLocalRun(next);
+	return next;
+}
+
 export function applyLocalNpcAction(
 	current: StoredRunData,
 	npcId: NpcId,
 	actionId: 'chat' | 'hangout' | 'perk'
 ): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
-	const result = interactWithNpc(current.state, npcId, actionId);
+	const raw = interactWithNpc(current.state, npcId, actionId);
+	const result = raw.blocked ? raw : { ...raw, state: applyHoursSpent(current.state, raw.state) };
 	if (result.blocked) {
 		return { data: current, reaction: result.reaction, note: result.note, blocked: true };
 	}
@@ -607,6 +647,43 @@ export function applyLocalNpcAction(
 	};
 	saveLocalRun(next);
 	return { data: next, reaction: result.reaction, note: result.note };
+}
+
+export function applyLocalChatReply(
+	current: StoredRunData,
+	threadId: ChatSenderId,
+	replyId: string
+): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
+	const result = replyToChat(current.state, threadId, replyId);
+	if (result.blocked) {
+		return { data: current, reaction: result.reaction, note: result.note, blocked: true };
+	}
+
+	const auditEntry: AuditLogEntry = {
+		id: `audit_${Date.now()}_chat_${threadId}`,
+		dayStart: result.state.day,
+		dayEnd: result.state.day,
+		kind: 'decision',
+		title: result.note,
+		summary: { message: result.note },
+		createdAt: Date.now()
+	};
+	const audits = [auditEntry, ...current.audits].slice(0, 20);
+	const next: StoredRunData = {
+		state: result.state,
+		snapshots: current.snapshots,
+		audits,
+		feed: current.feed
+	};
+	saveLocalRun(next);
+	return { data: next, reaction: result.reaction, note: result.note };
+}
+
+export function markLocalChatRead(current: StoredRunData, threadId: ChatSenderId): StoredRunData {
+	const nextState = markChatThreadRead(current.state, threadId);
+	const next: StoredRunData = { ...current, state: nextState };
+	saveLocalRun(next);
+	return next;
 }
 
 const META_KEY = 'biobuddy-meta-v1';
@@ -635,9 +712,10 @@ export function loadMetaProfile(): PlayerMetaProfile {
 	}
 }
 
-export function syncMetaProfile(
-	state: GameState
-): { meta: PlayerMetaProfile; newlyUnlocked: AchievementMeta[] } {
+export function syncMetaProfile(state: GameState): {
+	meta: PlayerMetaProfile;
+	newlyUnlocked: AchievementMeta[];
+} {
 	const current = loadMetaProfile();
 	const updated = computeUpdatedMeta(state, current);
 	if (typeof window !== 'undefined') {

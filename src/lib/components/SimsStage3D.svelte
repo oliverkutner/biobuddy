@@ -7,9 +7,11 @@
 		HairColor,
 		HairStyle,
 		Outfit,
+		Pants,
+		Shoes,
 		SkinTone
 	} from '#lib/schemas/onboarding.js';
-	import type { RoomObjectId, RunStatus, VisualGearTag, WeatherKind } from '#lib/sim/types.js';
+	import type { RoomObjectId, RoomStyle, RunStatus, VisualGearTag, WeatherKind } from '#lib/sim/types.js';
 	import { cn } from '#lib/utils.js';
 
 	interface Props {
@@ -22,6 +24,8 @@
 		hairColor: HairColor;
 		expression: Expression;
 		outfit: Outfit;
+		pants?: Pants;
+		shoes?: Shoes;
 		vitality?: number;
 		energy?: number;
 		stress?: number;
@@ -31,6 +35,7 @@
 		gearTags?: VisualGearTag[];
 		activeHabitCount?: number;
 		roomUpgrades?: string[];
+		roomStyle?: RoomStyle;
 		actionTrigger?: { id: RoomObjectId; seq: number } | null;
 		status?: RunStatus;
 		cameraMode?: 'full' | 'closeup';
@@ -40,6 +45,9 @@
 		roomScenario?: BudgetPreset;
 		hourOfDay?: number;
 		weather?: WeatherKind;
+		flowActive?: boolean;
+		projectShipped?: boolean;
+		completedTrophiesCount?: number;
 		onObjectClick?: (id: RoomObjectId) => void;
 		onObjectHover?: (id: RoomObjectId | null) => void;
 		pixelDpr?: number;
@@ -57,6 +65,8 @@
 		hairColor,
 		expression,
 		outfit,
+		pants,
+		shoes,
 		vitality = 64,
 		energy = 60,
 		stress = 38,
@@ -66,6 +76,7 @@
 		gearTags = [],
 		activeHabitCount = 1,
 		roomUpgrades = [],
+		roomStyle = undefined,
 		actionTrigger = null,
 		status = 'active',
 		cameraMode = 'full',
@@ -75,6 +86,9 @@
 		roomScenario = 'mid-burnout',
 		hourOfDay = 9,
 		weather = 'sunny',
+		flowActive = false,
+		projectShipped = false,
+		completedTrophiesCount = 0,
 		onObjectClick,
 		onObjectHover,
 		pixelDpr = 0.34,
@@ -172,6 +186,8 @@
 				{hairColor}
 				{expression}
 				{outfit}
+				{pants}
+				{shoes}
 				{vitality}
 				{energy}
 				{stress}
@@ -181,6 +197,7 @@
 				{gearTags}
 				{activeHabitCount}
 				{roomUpgrades}
+				{roomStyle}
 				{actionTrigger}
 				{status}
 				{cameraMode}
@@ -190,6 +207,9 @@
 				{roomScenario}
 				{hourOfDay}
 				{weather}
+				{flowActive}
+				{projectShipped}
+				{completedTrophiesCount}
 				{onObjectClick}
 				onObjectHover={handleHover}
 				{pointerX}

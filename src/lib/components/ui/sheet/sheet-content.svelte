@@ -5,7 +5,6 @@
 <script lang="ts">
 	import { Dialog as SheetPrimitive } from "bits-ui";
 	import PixelIcon from "#lib/components/PixelIcon.svelte";
-	import { Button } from "#lib/components/ui/button/index.js";
 	import { cn, type WithoutChildrenOrChild } from "#lib/utils.js";
 	import SheetOverlay from "./sheet-overlay.svelte";
 	import SheetPortal from "./sheet-portal.svelte";
@@ -44,10 +43,14 @@
 		{#if showCloseButton}
 			<SheetPrimitive.Close data-slot="sheet-close">
 				{#snippet child({ props })}
-					<Button variant="ghost" class="absolute top-4 right-4" size="icon-sm" {...props}>
-						<PixelIcon name="close" class="size-4" />
+					<button
+						type="button"
+						class="pixel-btn absolute top-5 right-5 flex size-8 items-center justify-center"
+						{...props}
+					>
+						<PixelIcon name="close" class="size-3.5" />
 						<span class="sr-only">Close</span>
-					</Button>
+					</button>
 				{/snippet}
 			</SheetPrimitive.Close>
 		{/if}

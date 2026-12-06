@@ -109,7 +109,7 @@ export const SHOP_CATALOG: ShopItem[] = [
 		price: 48,
 		icon: 'sunglasses',
 		payLaterEligible: true,
-		effectLabel: '3D Gear · +0.14 ENG/d · 2m/d',
+		effectLabel: '3D Gear · +0.14 ENG/d · uses 2 min/day',
 		visualTag: 'amber_glasses',
 		dailyTimeMinutes: 2,
 		dailyCost: 0,
@@ -270,7 +270,54 @@ export const SHOP_CATALOG: ShopItem[] = [
 		icon: 'heart-solid',
 		effectLabel: '3D Room Pet · Click to Pet (-8 Stress)',
 		reaction: '“Mochi immediately claimed the center of the floor. Worth every cent.”'
+	},
+	{
+		id: 'upg-monstera',
+		category: 'upgrade',
+		name: 'Giant Monstera (“Gerald”)',
+		tagline: 'A big leafy roommate in the corner. Stress builds 8% slower all day.',
+		price: 42,
+		icon: 'leaf',
+		effectLabel: '3D Room Plant · -8% Stress Build-up',
+		reaction: '“Gerald has more leaves than you have hobbies. Breathing feels easier.”'
+	},
+	{
+		id: 'upg-blackout-curtains',
+		category: 'upgrade',
+		name: 'Blackout Curtains',
+		tagline: 'Heavy drapes on your window. Bed rests give +3 Energy and -2 Stress.',
+		price: 68,
+		icon: 'moon',
+		payLaterEligible: true,
+		effectLabel: '3D Window Drapes · Deeper Bed Rest',
+		reaction: '“Streetlight: defeated. Circadian rhythm: cautiously optimistic.”'
+	},
+	{
+		id: 'upg-neon-sign',
+		category: 'upgrade',
+		name: '“TOUCH GRASS” Neon Sign',
+		tagline: 'Glows above your workspace. Desk work earns +5 XP.',
+		price: 58,
+		icon: 'sparkles',
+		effectLabel: '3D Wall Neon · +5 XP per Desk Session',
+		reaction: '“Installed a sign telling you to go outside. Then sat under it for six hours.”'
 	}
 ];
 
 export const SHOP_MAP = new Map<string, ShopItem>(SHOP_CATALOG.map((item) => [item.id, item]));
+
+export type EffectTone = 'good' | 'bad' | 'neutral';
+
+/**
+ * Split an effect label like "+9 VIT · -3 STR" into parts tagged by whether they help.
+ * Stress is inverted: going down is good. Untagged parts (e.g. "3D Gear") stay neutral.
+ */
+export function effectParts(label: string): { text: string; tone: EffectTone }[] {
+	return label.split(' · ').map((text) => {
+		const m = /^([+-])\s*\$?[\d.]+.*?\b(VIT|ENG|STR)\b/.exec(text.trim());
+		if (!m) return { text, tone: 'neutral' };
+		const up = m[1] === '+';
+		const good = m[2] === 'STR' ? !up : up;
+		return { text, tone: good ? 'good' : 'bad' };
+	});
+}

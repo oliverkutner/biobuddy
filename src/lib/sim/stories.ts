@@ -97,7 +97,7 @@ export const SCENARIO_STORIES: Record<BudgetPreset, ScenarioStory> = {
 	'mid-burnout': {
 		id: 'mid-burnout',
 		chapterTitle: 'Breaking the Burnout Loop',
-		rivalHandle: '@SlackHustleVP',
+		rivalHandle: '@PinglyHustleVP',
 		projectName: 'Sabbatical Exit Plan',
 		projectPassivePay: 20,
 		acts: [
@@ -106,7 +106,7 @@ export const SCENARIO_STORIES: Record<BudgetPreset, ScenarioStory> = {
 			{ num: 3, title: 'Act 3 · Quietly Thriving', targetDay: 18, objective: 'Reach Health ≥ 78, Energy ≥ 68 & Stress ≤ 35.' }
 		],
 		introStory:
-			'Four years of @SlackHustleVP pings, $24 delivery bowls, and late-night doomscrolling left your energy drained. Clear your debt, build your exit plan, and restore calm vitality.',
+			'Four years of @PinglyHustleVP pings, $24 delivery bowls, and late-night doomscrolling left your energy drained. Clear your debt, build your exit plan, and restore calm vitality.',
 		goalSummary: 'Day 18+ · Health ≥ 78 · Energy ≥ 68 · Stress ≤ 35 · $0 Debt',
 		deadlineDay: 45,
 		goals: {
@@ -125,13 +125,13 @@ export const SCENARIO_STORIES: Record<BudgetPreset, ScenarioStory> = {
 		loseBurnoutTitle: 'Out-of-Office Permanently',
 		loseBurnoutEpilogue:
 			'Cortisol maxed out and energy flatlined. Your smart ring proudly awarded you a Readiness Score of 3.',
-		loseDeadlineTitle: 'Still Stuck on Slack',
+		loseDeadlineTitle: 'Still Stuck on Pingly',
 		loseDeadlineEpilogue:
 			'Day 45 arrived and the burnout loop never broke. Same desk, same tabs, same lukewarm oat latte.',
 		poster: {
 			title: '“8 HOURS OR BUST” Sleep Poster',
 			buffLabel: 'Passive: -15% Daily Stress · Click: -5 Stress, +4 Energy',
-			reaction: '“Read the sleep poster. Quietly turned off Slack notifications.”',
+			reaction: '“Read the sleep poster. Quietly turned off Pingly notifications.”',
 			palette: { bg: '#0f172a', accent: '#007aff', ink: '#e2e8f0' }
 		}
 	},
@@ -316,18 +316,39 @@ export function getCurrentStoryAct(state: GameState): StoryActSpec {
 export function getTimeWindowBuff(hourOfDay: number): {
 	id: 'morning' | 'focus' | 'evening' | 'latenight';
 	short: string;
+	hint: string;
 	note: string;
 } {
 	if (hourOfDay >= 6 && hourOfDay < 11) {
-		return { id: 'morning', short: 'AM SUN', note: 'Morning Window: Workout gives 1.5x Health' };
+		return {
+			id: 'morning',
+			short: 'Morning',
+			hint: '1.5x workout',
+			note: 'Morning Window: Workout gives 1.5x Health'
+		};
 	}
 	if (hourOfDay >= 11 && hourOfDay < 18) {
-		return { id: 'focus', short: 'PEAK WORK', note: 'Focus Window: Desk & Gigs pay +25% bonus' };
+		return {
+			id: 'focus',
+			short: 'Peak Work',
+			hint: '+25% pay',
+			note: 'Focus Window: Desk & Gigs pay +25% bonus'
+		};
 	}
 	if (hourOfDay >= 18 && hourOfDay < 23) {
-		return { id: 'evening', short: 'WIND DOWN', note: 'Evening Window: Sleep before 23:00 for Bio-Age bonus' };
+		return {
+			id: 'evening',
+			short: 'Evening',
+			hint: 'sleep bonus',
+			note: 'Evening Window: Sleep before 23:00 for Bio-Age bonus'
+		};
 	}
-	return { id: 'latenight', short: 'LATE NIGHT', note: 'Danger Window: Predatory ads spike & energy drains faster' };
+	return {
+		id: 'latenight',
+		short: 'Late Night',
+		hint: 'fast drain',
+		note: 'Danger Window: Predatory ads spike & energy drains faster'
+	};
 }
 
 export function evaluateStoryProgress(state: GameState): {

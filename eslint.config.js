@@ -10,6 +10,7 @@ const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
+	{ ignores: ['.agents/**', '.claude/**', '.gemini/**', 'worker-configuration.d.ts'] },
 	js.configs.recommended,
 	ts.configs.recommendedTypeChecked,
 	svelte.configs.recommended,
@@ -37,8 +38,13 @@ export default defineConfig(
 		}
 	},
 	{
-		// Override or add rule settings here, such as:
-		// 'svelte/button-has-type': 'error'
-		rules: {}
+		// Vendored shadcn-svelte primitives: generated code whose bits-ui/tailwind-variants
+		// generics the type-aware rules cannot resolve. Keep them lint-clean on syntax only.
+		files: ['src/lib/components/ui/**'],
+		extends: [ts.configs.disableTypeChecked],
+		rules: {
+			'@typescript-eslint/no-unused-vars': 'off',
+			'svelte/no-navigation-without-resolve': 'off'
+		}
 	}
 );

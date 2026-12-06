@@ -1,6 +1,7 @@
 <script lang="ts">
 	import PixelIcon from '#lib/components/PixelIcon.svelte';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { computeEndingArchetype } from '#lib/sim/chats.js';
 	import { BUDGET_PRESETS } from '#lib/sim/deck.js';
 	import { ACHIEVEMENTS, getCareerInfo } from '#lib/sim/events.js';
 	import { computePortfolioSummary, ensureMarketState } from '#lib/sim/markets.js';
@@ -26,6 +27,7 @@
 	const bioAge = $derived(game.bioAge ?? 30.0);
 	const bsImmunity = $derived(game.bsImmunity ?? 0);
 	const projectProgress = $derived(game.projectProgress ?? 0);
+	const archetype = $derived(computeEndingArchetype(game));
 
 	const statusVerdict = $derived(
 		game.status === 'enlightened'
@@ -56,7 +58,9 @@
 			'================================',
 			`SUBJECT:  ${game.displayName}`,
 			`SCENARIO: ${scenarioTitle}`,
-			`DAY:      ${game.day}  |  ${statusVerdict}`,
+			`DAY:      ${game.day}  |  ${statusVerdict}${game.hardcoreMode ? ' [HARDCORE]' : ''}`,
+			...(game.dailySeed ? [`DAILY:    Protocol ${game.dailySeed}`] : []),
+			`TITLE:    ${archetype.title}`,
 			'--------------------------------',
 			`HEALTH:   ${game.vitality.toFixed(0)}/100`,
 			`ENERGY:   ${game.energy.toFixed(0)}/100`,
@@ -74,7 +78,8 @@
 			`NET WORTH: ${fmtMoney(netWorth)}`,
 			`TROPHIES:  ${metaProfile.unlockedAchievements.length}/${ACHIEVEMENTS.length}`,
 			'================================',
-			'Sleep remains non-monetizable.'
+			'Sleep remains non-monetizable.',
+			'Satire. Not medical or financial advice.'
 		].join('\n');
 	}
 
@@ -93,7 +98,7 @@
 	function handleDownloadPng() {
 		const canvas = document.createElement('canvas');
 		canvas.width = 480;
-		canvas.height = 740;
+		canvas.height = 764;
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return;
 
@@ -119,8 +124,9 @@
 		const lines: [string, string][] = [
 			['SUBJECT', game.displayName.slice(0, 18)],
 			['SCENARIO', scenarioTitle.slice(0, 18)],
-			['DAY', `DAY ${game.day}`],
-			['VERDICT', statusVerdict],
+			['DAY', `DAY ${game.day}${game.dailySeed ? ` · DAILY ${game.dailySeed.slice(5)}` : ''}`],
+			['VERDICT', `${statusVerdict}${game.hardcoreMode ? ' [HC]' : ''}`],
+			['ARCHETYPE', archetype.title],
 			['---', '---'],
 			['HEALTH', `${game.vitality.toFixed(0)} / 100`],
 			['ENERGY', `${game.energy.toFixed(0)} / 100`],
@@ -168,6 +174,8 @@
 		ctx.fillStyle = '#52525b';
 		ctx.font = '12px "Departure Mono", monospace';
 		ctx.fillText('SLEEP REMAINS NON-MONETIZABLE', canvas.width / 2, 704);
+		ctx.font = '10px "Departure Mono", monospace';
+		ctx.fillText('SATIRE. NOT MEDICAL OR FINANCIAL ADVICE.', canvas.width / 2, 726);
 
 		const url = canvas.toDataURL('image/png');
 		const a = document.createElement('a');
@@ -178,11 +186,23 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="pixel-panel max-w-sm">
-		<Dialog.Header class="sr-only">
-			<Dialog.Title>Biobuddy Life Receipt</Dialog.Title>
-			<Dialog.Description>Shareable thermal receipt summary of your current run.</Dialog.Description>
-		</Dialog.Header>
+	<Dialog.Content showCloseButton={false} class="pixel-panel max-w-sm">
+		<div class="flex items-center justify-between gap-2">
+			<Dialog.Header class="text-left">
+				<Dialog.Title class="apple-title text-sm uppercase">Life Receipt</Dialog.Title>
+				<Dialog.Description class="sr-only">
+					Shareable thermal receipt summary of your current run.
+				</Dialog.Description>
+			</Dialog.Header>
+			<button
+				type="button"
+				aria-label="Close receipt"
+				onclick={() => (open = false)}
+				class="pixel-btn flex size-8 shrink-0 items-center justify-center"
+			>
+				<PixelIcon name="close" class="size-3.5" />
+			</button>
+		</div>
 
 		<!-- Crisp Thermal Paper Receipt -->
 		<div class="border-2 border-border bg-white p-4 text-[#111113]">
@@ -201,7 +221,15 @@
 				</div>
 				<div class="flex justify-between gap-2">
 					<span class="text-[#52525b]">STATUS</span>
-					<span class="metric-num uppercase text-[#007aff]">D{game.day} · {statusVerdict}</span>
+					<span class="metric-num uppercase text-[#007aff]">
+						D{game.day} · {statusVerdict}{game.hardcoreMode ? ' [HC]' : ''}{game.dailySeed
+							? ` · DAILY ${game.dailySeed.slice(5)}`
+							: ''}
+					</span>
+				</div>
+				<div class="flex justify-between gap-2">
+					<span class="text-[#52525b]">ARCHETYPE</span>
+					<span class="truncate uppercase">{archetype.title}</span>
 				</div>
 			</div>
 
@@ -264,6 +292,9 @@
 			</div>
 			<p class="mt-1.5 text-center text-[9px] uppercase text-[#52525b]">
 				Sleep remains stubbornly non-monetizable
+			</p>
+			<p class="mt-0.5 text-center text-[9px] uppercase text-[#52525b]">
+				Satire · Not medical or financial advice
 			</p>
 		</div>
 

@@ -12,6 +12,7 @@
 		icon: PixelIconName;
 		tone?: 'success' | 'info' | 'warning' | 'destructive';
 		onDarkBackdrop?: boolean;
+		compact?: boolean;
 		class?: string;
 	}
 
@@ -24,6 +25,7 @@
 		icon,
 		tone = 'info',
 		onDarkBackdrop = false,
+		compact = false,
 		class: className
 	}: Props = $props();
 
@@ -116,10 +118,20 @@
 	aria-valuemax={max}
 	aria-valuenow={Math.round(value)}
 	title={`${label}: ${displayValue}`}
-	class={cn('flex flex-col items-center gap-0.5', className)}
+	class={cn('flex flex-col items-center', compact ? 'gap-0.5' : 'min-w-[54px] gap-1', className)}
 >
-	<div class="relative flex size-11 items-center justify-center sm:size-12">
-		<svg viewBox="0 0 24 24" class="size-11 sm:size-12" shape-rendering="crispEdges" aria-hidden="true">
+	<div
+		class={cn(
+			'relative flex items-center justify-center',
+			compact ? 'size-9' : 'size-11 sm:size-12'
+		)}
+	>
+		<svg
+			viewBox="0 0 24 24"
+			class={compact ? 'size-9' : 'size-11 sm:size-12'}
+			shape-rendering="crispEdges"
+			aria-hidden="true"
+		>
 			<path
 				d={FULL_TRACK_PATH}
 				class={onDarkBackdrop ? 'fill-white/20' : 'fill-black/15'}
@@ -129,23 +141,27 @@
 			{/if}
 		</svg>
 		<div class={cn('pointer-events-none absolute inset-0 flex items-center justify-center', toneText)}>
-			<PixelIcon name={icon} class="size-4 sm:size-[18px]" />
+			<PixelIcon name={icon} class={compact ? 'size-3.5' : 'size-4 sm:size-[18px]'} />
 		</div>
 	</div>
-	<span
-		class={cn(
-			'metric-num text-[11px] leading-none',
-			onDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-		)}
-	>
-		{displayValue}
-	</span>
-	<span
-		class={cn(
-			'text-[9px] leading-none uppercase opacity-85',
-			onDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-		)}
-	>
-		{shortLabel}
-	</span>
+	<div class="flex flex-col items-center gap-0.5">
+		<span
+			class={cn(
+				'metric-num leading-none',
+				compact ? 'text-[10px]' : 'text-xs',
+				onDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
+			)}
+		>
+			{displayValue}
+		</span>
+		<span
+			class={cn(
+				'leading-none uppercase tracking-wider opacity-75',
+				compact ? 'text-[8px]' : 'text-[9px]',
+				onDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
+			)}
+		>
+			{shortLabel}
+		</span>
+	</div>
 </div>

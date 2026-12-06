@@ -5,11 +5,64 @@ export const BodyTypeSchema = v.picklist(
 	'Select a body composition to calibrate your algorithm.'
 );
 
+// Only used for ad targeting satire: it changes which grifts hunt you, never your stats
+export const SexSchema = v.picklist(['female', 'male', 'unspecified']);
+
 export const SkinToneSchema = v.picklist(['porcelain', 'warm', 'olive', 'caramel', 'deep']);
-export const HairStyleSchema = v.picklist(['messy', 'buzz', 'bob', 'bun', 'curly']);
-export const HairColorSchema = v.picklist(['espresso', 'chestnut', 'blonde', 'copper', 'silver']);
+export const HairStyleSchema = v.picklist([
+	'messy',
+	'buzz',
+	'crew',
+	'sidepart',
+	'quiff',
+	'mohawk',
+	'bob',
+	'long',
+	'ponytail',
+	'bun',
+	'curly',
+	'afro',
+	'bald'
+]);
+export const HairColorSchema = v.picklist([
+	'espresso',
+	'black',
+	'chestnut',
+	'auburn',
+	'blonde',
+	'platinum',
+	'copper',
+	'silver',
+	'pink',
+	'blue',
+	'green',
+	'lilac'
+]);
 export const ExpressionSchema = v.picklist(['optimistic', 'skeptical', 'wired', 'chill']);
-export const OutfitSchema = v.picklist(['hoodie', 'athleisure', 'linen', 'techvest']);
+/** Top (kept as "outfit" so older saves still load) */
+export const OutfitSchema = v.picklist([
+	'hoodie',
+	'tee',
+	'athleisure',
+	'linen',
+	'techvest',
+	'turtleneck',
+	'blazer',
+	'flannel',
+	'puffer',
+	'tank'
+]);
+export const PantsSchema = v.picklist([
+	'joggers',
+	'jeans',
+	'chinos',
+	'shorts',
+	'cargo',
+	'leggings',
+	'trousers',
+	'skirt'
+]);
+export const ShoesSchema = v.picklist(['sneakers', 'runners', 'boots', 'loafers', 'slides', 'toeshoes']);
 
 export const StarterItemIdSchema = v.picklist([
 	'water-bottle',
@@ -37,22 +90,6 @@ export const FruitIdSignupSchema = v.object({
 		v.maxLength(24, 'Handle must be 24 characters or fewer.'),
 		v.regex(/^[a-z0-9._-]+$/i, 'Use only letters, numbers, dots, underscores, or hyphens.')
 	),
-	email: v.pipe(
-		v.string('Enter your FruitID email.'),
-		v.trim(),
-		v.nonEmpty('Enter your FruitID email.'),
-		v.email('Enter a valid email address (e.g. alex@fruitid.bio).')
-	),
-	password: v.pipe(
-		v.string('Create a FruitID password.'),
-		v.minLength(8, 'Password must be at least 8 characters.'),
-		v.check((val) => /[A-Z]/.test(val), 'Include at least 1 uppercase letter.'),
-		v.check((val) => /[0-9]/.test(val), 'Include at least 1 number.'),
-		v.check(
-			(val) => /[^A-Za-z0-9]/.test(val),
-			'Include at least 1 special character (!@#$) to ward off bio-hackers.'
-		)
-	),
 	consentBiologicalBackup: v.boolean(),
 	consentAlgorithmicNudges: v.boolean(),
 	acceptTerms: v.pipe(
@@ -72,6 +109,7 @@ export const AvatarStep1Schema = v.object({
 		v.maxLength(24, 'Keep display name under 24 characters.')
 	),
 	bodyType: BodyTypeSchema,
+	sex: v.optional(SexSchema, 'unspecified'),
 	heightCm: v.optional(v.pipe(v.number(), v.minValue(150), v.maxValue(200)), 175),
 	muscle: v.optional(v.pipe(v.number(), v.minValue(0), v.maxValue(100)), 45),
 	bodyFat: v.optional(v.pipe(v.number(), v.minValue(0), v.maxValue(100)), 35)
@@ -94,6 +132,8 @@ export const AvatarStep2Schema = v.object({
 	hairColor: HairColorSchema,
 	expression: ExpressionSchema,
 	outfit: OutfitSchema,
+	pants: v.optional(PantsSchema, 'joggers'),
+	shoes: v.optional(ShoesSchema, 'sneakers'),
 	starterItems: v.pipe(
 		v.array(StarterItemIdSchema),
 		v.minLength(1, 'Pick at least 1 starter item from the thrift bin.'),
@@ -120,12 +160,7 @@ export const AccountPayloadSchema = v.variant('mode', [
 	v.object({
 		mode: v.literal('guest'),
 		handle: v.optional(
-			v.pipe(
-				v.string(),
-				v.trim(),
-				v.minLength(2),
-				v.maxLength(24)
-			),
+			v.pipe(v.string(), v.trim(), v.minLength(2), v.maxLength(24)),
 			'guest_subject'
 		),
 		consentBiologicalBackup: v.optional(v.boolean(), false),
@@ -138,32 +173,15 @@ export const CompleteOnboardingSchema = v.object({
 	avatar: AvatarBuilderSchema
 });
 
-export const DecisionPayloadSchema = v.object({
-	cardId: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(64)),
-	action: v.picklist(['adopt', 'adopt_paylater', 'dismiss'])
-});
-
-export const FastForwardPayloadSchema = v.object({
-	days: v.picklist([1, 7, 30, 180])
-});
-
-export const ManageRunPayloadSchema = v.variant('kind', [
-	v.object({
-		kind: v.literal('drop_habit'),
-		habitId: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(64))
-	}),
-	v.object({
-		kind: v.literal('pay_debt'),
-		amount: v.pipe(v.number(), v.finite(), v.minValue(10, 'Minimum payment is $10.'))
-	})
-]);
-
 export type BodyType = v.InferOutput<typeof BodyTypeSchema>;
+export type Sex = v.InferOutput<typeof SexSchema>;
 export type SkinTone = v.InferOutput<typeof SkinToneSchema>;
 export type HairStyle = v.InferOutput<typeof HairStyleSchema>;
 export type HairColor = v.InferOutput<typeof HairColorSchema>;
 export type Expression = v.InferOutput<typeof ExpressionSchema>;
 export type Outfit = v.InferOutput<typeof OutfitSchema>;
+export type Pants = v.InferOutput<typeof PantsSchema>;
+export type Shoes = v.InferOutput<typeof ShoesSchema>;
 export type StarterItemId = v.InferOutput<typeof StarterItemIdSchema>;
 export type BudgetPreset = v.InferOutput<typeof BudgetPresetSchema>;
 export type PrimaryGoal = v.InferOutput<typeof PrimaryGoalSchema>;
@@ -173,6 +191,3 @@ export type FruitIdSignupOutput = v.InferOutput<typeof FruitIdSignupSchema>;
 export type AvatarBuilderInput = v.InferInput<typeof AvatarBuilderSchema>;
 export type AvatarBuilderOutput = v.InferOutput<typeof AvatarBuilderSchema>;
 export type CompleteOnboardingOutput = v.InferOutput<typeof CompleteOnboardingSchema>;
-export type DecisionPayload = v.InferOutput<typeof DecisionPayloadSchema>;
-export type FastForwardPayload = v.InferOutput<typeof FastForwardPayloadSchema>;
-export type ManageRunPayload = v.InferOutput<typeof ManageRunPayloadSchema>;

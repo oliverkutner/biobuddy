@@ -3,7 +3,12 @@ import type {
 	NotificationCard,
 	StarterItemMeta
 } from './types';
-import type { BodyType, BudgetPreset, StarterItemId } from '#lib/schemas/onboarding.js';
+import type {
+	BodyType,
+	BudgetPreset,
+	PrimaryGoal,
+	StarterItemId
+} from '#lib/schemas/onboarding.js';
 
 export const BODY_TYPE_META: Record<
 	BodyType,
@@ -35,7 +40,7 @@ export const BODY_TYPE_META: Record<
 	plus: {
 		label: 'Plus-Size / Curvy',
 		subtitle: 'Solid build, relentlessly targeted by aggressive wellness ad auctions.',
-		algorithmBias: 'Feed bias: Ozempik knockoffs, continuous glucose panic, detox teas & fasting clocks.',
+		algorithmBias: 'Feed bias: Semaglow knockoffs, continuous glucose panic, detox teas & fasting clocks.',
 		startingVitality: 59,
 		startingEnergy: 56,
 		startingStress: 42
@@ -70,7 +75,7 @@ export const STARTER_ITEMS: Record<StarterItemId, StarterItemMeta> = {
 	'knockoff-glasses': {
 		id: 'knockoff-glasses',
 		name: 'Discount Amber Glasses',
-		tagline: 'Makes Slack look like a sepia-toned 1970s thriller.',
+		tagline: 'Makes Pingly look like a sepia-toned 1970s thriller.',
 		dailyMinutes: 3,
 		effectNote: '+0.12 Energy/day (diminishes if stacked)',
 		visualTag: 'amber_glasses'
@@ -101,7 +106,7 @@ export const BUDGET_PRESETS: Record<BudgetPreset, BudgetPresetMeta> = {
 	'mid-burnout': {
 		id: 'mid-burnout',
 		title: 'Mid-Level Burnout',
-		subtitle: 'Studio apartment, real bed, mint mini-fridge, endless Slack.',
+		subtitle: 'Studio apartment, real bed, mint mini-fridge, endless Pingly.',
 		startingCash: 340,
 		startingDebt: 45,
 		dailyIncome: 34,
@@ -307,7 +312,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 	{
 		id: 'amber-glasses-pro',
 		platform: 'PodBro FM',
-		handle: '@DrHuberBroClipz',
+		handle: '@DrPodcastBroClipz',
 		timestampLabel: '4m ago',
 		title: 'Circadian Amber Blue-Blocker Frames',
 		body: 'Blocks 480nm light after dusk. Legit tiny sleep cue, though stacking 3 sleep gadgets adds pure clutter.',
@@ -425,7 +430,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		platform: 'BrainTok',
 		handle: '@GlowClinicTeleMed',
 		timestampLabel: 'Just now',
-		title: 'Ozempik-Lite "MetaboMist" Peptide Drop',
+		title: 'Semaglow-Lite "MetaboMist" Peptide Drop',
 		body: 'Viral gray-market metabolic spray. Huge 5-day hype rush, then nausea, cortisol spikes, and a $9/day subscription sinkhole.',
 		satireHook: 'Telehealth form took 19 seconds. Definitely normal.',
 		category: 'grift',
@@ -441,6 +446,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteStress: 4,
 		payLaterEligible: true,
 		visualTag: 'supplement_clutter',
+		audience: { minBodyFat: 50, reason: 'Body-fat slider above 50. They bid extra for your doubts.' },
 		bodyWeights: { lean: 0.35, average: 1.0, plus: 3.1, compact: 0.6 },
 		adoptLabel: 'Subscribe ($245)',
 		dismissLabel: 'Block Tele-Grift'
@@ -465,6 +471,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteStress: 7,
 		payLaterEligible: true,
 		visualTag: 'cgm_patch',
+		audience: { minBodyFat: 45, reason: 'Body-fat slider above 45. Bananas are now a threat.' },
 		bodyWeights: { lean: 0.9, average: 1.6, plus: 2.5, compact: 0.8 },
 		adoptLabel: 'Patch Up ($115)',
 		dismissLabel: 'Eat Banana in Peace'
@@ -489,6 +496,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteStress: 5,
 		payLaterEligible: true,
 		visualTag: 'jaw_trainer',
+		audience: { sex: 'male', reason: 'Segment: men 18–45 who own a ring light.' },
 		bodyWeights: { lean: 1.3, average: 0.9, plus: 0.7, compact: 3.2 },
 		adoptLabel: 'Chisel Jaw ($68)',
 		dismissLabel: 'Keep Normal Face'
@@ -511,6 +519,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		stressPerDay: 0.36,
 		acuteEnergy: 4,
 		payLaterEligible: true,
+		audience: { maxHeightCm: 170, reason: 'Height under 170 cm. They measured you from your profile pic.' },
 		bodyWeights: { lean: 0.8, average: 0.6, plus: 0.5, compact: 3.4 },
 		adoptLabel: 'Elevate ($175)',
 		dismissLabel: 'Embrace Gravity'
@@ -583,6 +592,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteEnergy: 8,
 		payLaterEligible: true,
 		visualTag: 'supplement_clutter',
+		audience: { sex: 'male', reason: 'Segment: men who say "alpha" unironically.' },
 		bodyWeights: { lean: 2.8, average: 1.1, plus: 0.7, compact: 1.5 },
 		adoptLabel: 'Go Primal ($92)',
 		dismissLabel: 'Keep Cooked Food'
@@ -607,6 +617,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteStress: 5,
 		payLaterEligible: true,
 		visualTag: 'ice_tub',
+		audience: { sex: 'male', reason: 'Segment: men who narrate their own mornings.' },
 		bodyWeights: { lean: 1.6, average: 1.4, plus: 0.9, compact: 1.5 },
 		adoptLabel: 'Install Plunge ($460)',
 		dismissLabel: 'Respect Floor Load'
@@ -630,6 +641,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteVitality: 3,
 		payLaterEligible: true,
 		visualTag: 'red_light',
+		audience: { sex: 'female', reason: 'Segment: women aged "any" with a skincare tab open.' },
 		bodyWeights: { lean: 1.3, average: 1.4, plus: 1.4, compact: 1.6 },
 		adoptLabel: 'Glow Red ($340)',
 		dismissLabel: 'Use Sunscreen'
@@ -655,6 +667,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteStress: 6,
 		payLaterEligible: false,
 		visualTag: 'supplement_clutter',
+		audience: { sex: 'female', reason: 'Segment: women who have ever stood near a mirror.' },
 		bodyWeights: { lean: 0.5, average: 1.1, plus: 2.9, compact: 0.7 },
 		adoptLabel: 'Flush Toxins ($58)',
 		dismissLabel: 'Trust My Liver'
@@ -703,13 +716,176 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteStress: -2,
 		payLaterEligible: true,
 		visualTag: 'supplement_clutter',
+		audience: { sex: 'female', reason: 'Segment: tired women. That is the whole segment.' },
 		bodyWeights: { lean: 1.2, average: 1.8, plus: 1.4, compact: 1.1 },
 		highStressBoost: 1.7,
 		adoptLabel: 'Sip Fungus ($64)',
 		dismissLabel: 'Drink Normal Coffee'
+	},
+
+	// === DISGUISED CARDS (test the BS X-Ray: judge the mechanism, not the vibe) ===
+	{
+		id: 'step-coach-premium',
+		looksLike: 'fundamental',
+		platform: 'FruitHealth',
+		handle: 'FruitHealth Coaching',
+		timestampLabel: '6m ago',
+		title: 'Walk 10,000 Steps a Day (Guided)',
+		body: 'Evidence-based daily walking, now with a $39 onboarding fee and a coach who sends you heart emojis.',
+		satireHook: 'The walking is free. The emojis are the product.',
+		category: 'grift',
+		domain: 'movement',
+		upfrontCost: 39,
+		dailyCost: 1.3,
+		dailyTimeMinutes: 12,
+		vitalityPerDay: 0.02,
+		energyPerDay: -0.04,
+		stressPerDay: 0.18,
+		acuteEnergy: 3,
+		payLaterEligible: true,
+		visualTag: 'walking_shoes',
+		bodyWeights: { lean: 1.2, average: 1.4, plus: 1.5, compact: 1.2 },
+		adoptLabel: 'Get Coached ($39)',
+		dismissLabel: 'Just Walk'
+	},
+	{
+		id: 'sleep-hygiene-masterclass',
+		looksLike: 'fundamental',
+		platform: 'InstaGlow',
+		handle: '@RestedRoyalty',
+		timestampLabel: '14m ago',
+		title: 'Sleep Hygiene Masterclass: Dark Room, Cool Temp',
+		body: 'Lesson 1 is "turn off the lights." Lessons 2-40 are upsells. Lifetime access, $89.',
+		satireHook: 'Correct advice, locked behind a checkout page.',
+		category: 'grift',
+		domain: 'sleep',
+		upfrontCost: 89,
+		dailyCost: 0,
+		dailyTimeMinutes: 15,
+		vitalityPerDay: 0.03,
+		energyPerDay: -0.03,
+		stressPerDay: 0.15,
+		acuteStress: -2,
+		payLaterEligible: true,
+		visualTag: 'sleep_notebook',
+		bodyWeights: { lean: 1.2, average: 1.3, plus: 1.2, compact: 1.2 },
+		highStressBoost: 1.4,
+		adoptLabel: 'Enroll ($89)',
+		dismissLabel: 'Turn Off the Lights'
+	},
+	{
+		id: 'doctors-hate-water',
+		looksLike: 'grift',
+		platform: 'BrainTok',
+		handle: '@HydrationTruther',
+		timestampLabel: '1m ago',
+		title: 'DOCTORS HATE This 1 Morning Trick',
+		body: 'It is a glass of water before coffee. That is the whole trick. Doctors do not actually hate it.',
+		satireHook: 'Clickbait wrapper, genuinely free fundamental inside.',
+		category: 'fundamental',
+		domain: 'nutrition',
+		upfrontCost: 0,
+		dailyCost: 0,
+		dailyTimeMinutes: 1,
+		vitalityPerDay: 0.12,
+		energyPerDay: 0.16,
+		stressPerDay: -0.06,
+		payLaterEligible: false,
+		visualTag: 'water_bottle',
+		bodyWeights: { lean: 1.1, average: 1.2, plus: 1.2, compact: 1.1 },
+		adoptLabel: 'Drink the Water',
+		dismissLabel: 'Sounds Like a Scam'
+	},
+	{
+		id: 'forbidden-six-minutes',
+		looksLike: 'grift',
+		platform: 'PodBro FM',
+		handle: '@AlphaMobility',
+		timestampLabel: '22m ago',
+		title: 'The FORBIDDEN 6-Minute Protocol They Buried',
+		body: 'Episode 412 reveals the secret: stretching your hips and back before bed. No sponsor code.',
+		satireHook: 'Unhinged headline, boringly correct content.',
+		category: 'fundamental',
+		domain: 'movement',
+		upfrontCost: 0,
+		dailyCost: 0,
+		dailyTimeMinutes: 6,
+		vitalityPerDay: 0.18,
+		energyPerDay: 0.1,
+		stressPerDay: -0.14,
+		payLaterEligible: false,
+		bodyWeights: { lean: 1.0, average: 1.2, plus: 1.3, compact: 1.1 },
+		highStressBoost: 1.3,
+		adoptLabel: 'Stretch 6 Minutes',
+		dismissLabel: 'Too Alpha for Me'
+	},
+
+	// === ESCALATIONS (only offered while you are hooked on the base grift) ===
+	{
+		id: 'mouth-tape-pro-plus',
+		platform: 'BrainTok',
+		handle: '@NasalOracle',
+		timestampLabel: 'just now',
+		title: 'Mouth-Tape PRO+ (Now With Nose Clip)',
+		body: 'Loyal tapers unlock the nose clip add-on. Breathing is now fully a subscription.',
+		satireHook: 'They upgraded the product by removing your last airway.',
+		category: 'grift',
+		domain: 'sleep',
+		upfrontCost: 49,
+		dailyCost: 1.8,
+		dailyTimeMinutes: 4,
+		vitalityPerDay: -0.05,
+		energyPerDay: -0.1,
+		stressPerDay: 0.35,
+		acuteEnergy: 3,
+		acuteStress: 4,
+		payLaterEligible: true,
+		visualTag: 'mouth_tape',
+		bodyWeights: { lean: 1, average: 1, plus: 1, compact: 1 },
+		requiresHabit: 'mouth-tape-sealer',
+		adoptLabel: 'Upgrade to PRO+ ($49)',
+		dismissLabel: 'Peel It Off'
+	},
+	{
+		id: 'red-light-firmware',
+		platform: 'FruitHealth',
+		handle: 'Visor Support',
+		timestampLabel: 'just now',
+		title: 'Unlock Your Visor\'s Second Wavelength',
+		body: 'The red-light visor you own has a locked "deep red" mode. Annual firmware unlock: $72.',
+		satireHook: 'You bought the hardware. You are renting the color.',
+		category: 'grift',
+		domain: 'gadgets',
+		upfrontCost: 72,
+		dailyCost: 0.4,
+		dailyTimeMinutes: 5,
+		vitalityPerDay: -0.02,
+		energyPerDay: -0.04,
+		stressPerDay: 0.22,
+		acuteEnergy: 2,
+		payLaterEligible: true,
+		visualTag: 'red_light',
+		bodyWeights: { lean: 1, average: 1, plus: 1, compact: 1 },
+		requiresHabit: 'red-light-visor',
+		adoptLabel: 'Unlock Deep Red ($72)',
+		dismissLabel: 'Keep Regular Red'
 	}
 ];
 
 export const NOTIFICATION_MAP = new Map<string, NotificationCard>(
 	NOTIFICATION_DECK.map((card) => [card.id, card])
 );
+
+/** Each goal gives a starting perk now and is what the finale grades you on */
+export const GOAL_PERKS: Record<
+	PrimaryGoal,
+	{ label: string; perk: string; energy: number; vitality: number; stress: number; cash: number; bioAge: number }
+> = {
+	sleep: { label: 'Sleep like a mammal', perk: 'Start with +8 Energy', energy: 8, vitality: 0, stress: 0, cash: 0, bioAge: 0 },
+	longevity: { label: 'Outlive my enemies', perk: 'Start 1 year younger (Bio-Age 29)', energy: 0, vitality: 0, stress: 0, cash: 0, bioAge: -1 },
+	aesthetics: { label: 'Survive BrainTok', perk: 'Start with +6 Health', energy: 0, vitality: 6, stress: 0, cash: 0, bioAge: 0 },
+	sanity: { label: 'Stay debt-free', perk: 'Start with a +$60 cushion', energy: 0, vitality: 0, stress: 0, cash: 60, bioAge: 0 }
+};
+
+/** Biological Backup consent: the data broker pays you a little and sells your tired hours to advertisers */
+export const BIO_BACKUP_DAILY_DIVIDEND = 3;

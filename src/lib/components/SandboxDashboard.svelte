@@ -2,6 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { Spring } from 'svelte/motion';
 	import { ambientAudio } from '#lib/ambient-audio.js';
+	import BodyEffects from '#lib/components/BodyEffects.svelte';
 	import DailyRecapModal from '#lib/components/DailyRecapModal.svelte';
 	import FluidNotificationCard from '#lib/components/FluidNotificationCard.svelte';
 	import LifeReceiptModal from '#lib/components/LifeReceiptModal.svelte';
@@ -9,6 +10,13 @@
 	import PhoneModal from '#lib/components/PhoneModal.svelte';
 	import PixelIcon from '#lib/components/PixelIcon.svelte';
 	import PixelItemArt from '#lib/components/PixelItemArt.svelte';
+	import {
+		HAIR_COLOR_OPTIONS,
+		HAIR_STYLE_OPTIONS,
+		PANTS_OPTIONS,
+		SHOE_OPTIONS,
+		TOP_OPTIONS
+	} from '#lib/avatar/wardrobe.js';
 	import PixelOptionThumb from '#lib/components/PixelOptionThumb.svelte';
 	import SenderAvatar from '#lib/components/SenderAvatar.svelte';
 	import SimsStage3D from '#lib/components/SimsStage3D.svelte';
@@ -21,6 +29,7 @@
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import {
+		applyLocalChatReply,
 		applyLocalDecision,
 		applyLocalDilemmaChoice,
 		applyLocalDropHabit,
@@ -35,40 +44,43 @@
 		applyLocalWorkGig,
 		listSaveSlots,
 		loadMetaProfile,
+		markLocalChatRead,
 		markLocalStoryIntroSeen,
-		persistLocalTickState,
 		syncMetaProfile,
-		updateLocalAvatarStyle
+		updateLocalAvatarStyle,
+		updateLocalRoomStyle
 	} from '#lib/local-store.js';
-	import { retroSfx } from '#lib/retro-sfx.js';
-	import type { Expression, HairColor, HairStyle, Outfit } from '#lib/schemas/onboarding.js';
 	import {
-		applyRealtimeNeedTick,
-		getUpcomingBills,
-		MAX_GIGS_PER_DAY,
-		performWorkGig,
-		WORK_GIGS
-	} from '#lib/sim/bills.js';
+		FLOOR_STYLE_OPTIONS,
+		getRoomStyle,
+		LIGHT_MOOD_OPTIONS,
+		WALL_PAINT_OPTIONS
+	} from '#lib/room/decor.js';
+	import { SHOP_CATALOG } from '#lib/sim/shop.js';
+	import { retroSfx } from '#lib/retro-sfx.js';
+	import type {
+		Expression,
+		HairColor,
+		HairStyle,
+		Outfit,
+		Pants,
+		Shoes
+	} from '#lib/schemas/onboarding.js';
+	import { getUpcomingBills, MAX_GIGS_PER_DAY, needWarning, WORK_GIGS } from '#lib/sim/bills.js';
 	import { BUDGET_PRESETS } from '#lib/sim/deck.js';
 	import {
 		computeDailyLivingSavings,
 		computeDailyRecurringCost,
-		getRoomObjectsForPreset,
-		purchaseShopItem,
-		useRoomObject
+		getRoomObjectsForPreset
 	} from '#lib/sim/engine.js';
-	import { resolveLifeDilemma } from '#lib/sim/events.js';
-	import {
-		buyMarketAsset,
-		computePortfolioSummary,
-		ensureMarketState,
-		sellAllMarketAssets,
-		sellMarketAsset
-	} from '#lib/sim/markets.js';
-	import { interactWithNpc, WEATHER_META } from '#lib/sim/social.js';
+	import { computePortfolioSummary, ensureMarketState } from '#lib/sim/markets.js';
+	import { computeEndingArchetype, countUnreadChats } from '#lib/sim/chats.js';
+	import { goalVerdict, pathEpilogue, recordPath } from '#lib/sim/path.js';
+	import { WEATHER_META } from '#lib/sim/social.js';
 	import { evaluateStoryProgress, getTimeWindowBuff } from '#lib/sim/stories.js';
 	import type {
 		AuditLogEntry,
+		ChatSenderId,
 		DailyRecap,
 		ExecutiveAudit,
 		GameState,
@@ -91,10 +103,9 @@
 		initialSnapshots: TelemetryPoint[];
 		initialAudits: AuditLogEntry[];
 		initialFeed: NotificationCard[];
-		storageMode?: 'local' | 'cloud';
 		activeSlot?: 1 | 2 | 3;
 		onSwitchSlot?: (slot: 1 | 2 | 3) => void;
-		onResetRun: () => Promise<void>;
+		onResetRun: () => void;
 	}
 
 	let {
@@ -102,7 +113,6 @@
 		initialSnapshots,
 		initialAudits,
 		initialFeed,
-		storageMode = 'local',
 		activeSlot = 1,
 		onSwitchSlot,
 		onResetRun
@@ -118,9 +128,11 @@
 	let activeAuditModal = $state<ExecutiveAudit | null>(null);
 	let auditDialogOpen = $state(false);
 	let phoneOpen = $state(false);
-	let phoneTab = $state<PhoneAppTab>('work');
+	let phoneTab = $state<PhoneAppTab>('home');
 	let routineSheetOpen = $state(false);
-	let storyIntroOpen = $state(untrack(() => !initialState.storyIntroSeen && initialState.day === 1));
+	let storyIntroOpen = $state(
+		untrack(() => !initialState.storyIntroSeen && initialState.day === 1)
+	);
 	let endingDialogOpen = $state(false);
 	let dailyRecapOpen = $state(false);
 	let activeDailyRecap = $state<DailyRecap | null>(null);
@@ -129,11 +141,14 @@
 	let lastInspectWheelAt = 0;
 	let inspectTouchStartX = 0;
 	let mirrorDialogOpen = $state(false);
+	let decorDialogOpen = $state(false);
 	let shortcutsOpen = $state(false);
 	let roomBarOpen = $state(false);
+	let mobileMenuOpen = $state(false);
+	let mobileHudExpanded = $state(false);
+	let day1GuideDismissed = $state(false);
 	let toastExpanded = $state(false);
 	let toastCursor = $state(0);
-	let simSpeed = $state<0 | 1 | 2>(1);
 	let actionTrigger = $state<{ id: RoomObjectId; seq: number } | null>(null);
 	let actionTriggerSeq = 0;
 	let metaProfile = $state<PlayerMetaProfile>({
@@ -165,6 +180,8 @@
 	}
 
 	const currentHour = $derived(game.hourOfDay ?? 8);
+	// Turn-based day: the clock only moves when you act; the day ends at midnight
+	const hoursLeft = $derived(Math.max(0, Math.floor(24 - currentHour)));
 	const currentClock = $derived.by(() => {
 		const wholeHours = Math.floor(currentHour) % 24;
 		const mins = Math.round((currentHour - Math.floor(currentHour)) * 60);
@@ -187,6 +204,10 @@
 		const ds = next.stress - prev.stress;
 		const dc = next.cash - prev.cash;
 		const dd = next.debt - prev.debt;
+
+		// Hours spent drain needs; warn once when a need crosses into the danger zone
+		const warning = needWarning(prev, next);
+		if (warning) setTimeout(() => showThought(warning), 1800);
 
 		if (Math.abs(dv) >= 0.5) {
 			items.push({
@@ -267,11 +288,6 @@
 				}
 			}
 
-			if (e.key === ' ') {
-				e.preventDefault();
-				simSpeed = simSpeed === 0 ? 1 : 0;
-				return;
-			}
 			if (e.key === '?') {
 				shortcutsOpen = !shortcutsOpen;
 				return;
@@ -284,17 +300,24 @@
 				retroSfx.playPhoneToggle();
 				return;
 			}
-			if (phoneOpen || routineSheetOpen || mirrorDialogOpen || shortcutsOpen || storyIntroOpen) return;
+			if (
+				phoneOpen ||
+				routineSheetOpen ||
+				mirrorDialogOpen ||
+				decorDialogOpen ||
+				shortcutsOpen ||
+				storyIntroOpen
+			)
+				return;
 
-			if (key === '1') void handleFastForward(1);
-			else if (key === '2') void handleFastForward(7);
+			if (key === '1') handleFastForward(1);
 			else if (key === 'm') toggleMute();
 			else if (key === 'l') toggleMusic();
 			else if (key === 's') {
 				retroSfx.playRoomObject('shelf');
 				routineSheetOpen = true;
-			} else if (key === 'a' && activeToast) void handleDecision(activeToast.id, 'adopt');
-			else if (key === 'd' && activeToast) void handleDecision(activeToast.id, 'dismiss');
+			} else if (key === 'a' && activeToast) handleDecision(activeToast.id, 'adopt');
+			else if (key === 'd' && activeToast) handleDecision(activeToast.id, 'dismiss');
 		};
 		window.addEventListener('keydown', handleKeyDown);
 		return () => {
@@ -325,26 +348,41 @@
 		localStorage.setItem('biobuddy-skip-minigames', String(next));
 	}
 
-	const vitalitySpring = new Spring(untrack(() => initialState.vitality), {
-		stiffness: 0.16,
-		damping: 0.88
-	});
-	const energySpring = new Spring(untrack(() => initialState.energy), {
-		stiffness: 0.16,
-		damping: 0.88
-	});
-	const stressSpring = new Spring(untrack(() => initialState.stress), {
-		stiffness: 0.16,
-		damping: 0.88
-	});
-	const cashSpring = new Spring(untrack(() => initialState.cash), {
-		stiffness: 0.16,
-		damping: 0.9
-	});
-	const debtSpring = new Spring(untrack(() => initialState.debt), {
-		stiffness: 0.16,
-		damping: 0.9
-	});
+	const vitalitySpring = new Spring(
+		untrack(() => initialState.vitality),
+		{
+			stiffness: 0.16,
+			damping: 0.88
+		}
+	);
+	const energySpring = new Spring(
+		untrack(() => initialState.energy),
+		{
+			stiffness: 0.16,
+			damping: 0.88
+		}
+	);
+	const stressSpring = new Spring(
+		untrack(() => initialState.stress),
+		{
+			stiffness: 0.16,
+			damping: 0.88
+		}
+	);
+	const cashSpring = new Spring(
+		untrack(() => initialState.cash),
+		{
+			stiffness: 0.16,
+			damping: 0.9
+		}
+	);
+	const debtSpring = new Spring(
+		untrack(() => initialState.debt),
+		{
+			stiffness: 0.16,
+			damping: 0.9
+		}
+	);
 
 	$effect(() => {
 		void vitalitySpring.set(game.vitality);
@@ -369,12 +407,8 @@
 	function handleBeginStory() {
 		storyIntroOpen = false;
 		if (!game.storyIntroSeen) {
-			if (storageMode === 'local') {
-				const next = markLocalStoryIntroSeen({ state: game, snapshots, audits, feed });
-				game = next.state;
-			} else {
-				game = { ...game, storyIntroSeen: true };
-			}
+			const next = markLocalStoryIntroSeen({ state: game, snapshots, audits, feed });
+			game = next.state;
 			showThought('“New chapter started. Better watch my energy and upcoming bills.”', 4200);
 		}
 	}
@@ -394,49 +428,8 @@
 		ambientAudio.setWeather(game.weather ?? 'sunny');
 	});
 
-	// Real-time living simulation clock: drains energy/health, raises stress, ticks utility meter, and rolls days at midnight
-	$effect(() => {
-		const isPaused =
-			simSpeed === 0 ||
-			phoneOpen ||
-			storyIntroOpen ||
-			endingDialogOpen ||
-			auditDialogOpen ||
-			dailyRecapOpen ||
-			inspectDialogOpen ||
-			mirrorDialogOpen ||
-			shortcutsOpen ||
-			routineSheetOpen ||
-			skillModalOpen ||
-			receiptOpen ||
-			Boolean(game.activeDilemma) ||
-			busyAction !== null ||
-			game.status !== 'active';
-
-		if (isPaused) return;
-
-		const intervalMs = simSpeed === 2 ? 1100 : 2200;
-		const timer = setInterval(() => {
-			const tick = applyRealtimeNeedTick(game, 0.25);
-			game = tick.state;
-			if (storageMode === 'local') {
-				persistLocalTickState({ state: game, snapshots, audits, feed }, tick.state);
-			}
-			if (tick.lowNeedThought && !reactionThought) {
-				showThought(tick.lowNeedThought, 4200);
-			}
-			if (tick.rolledMidnight) {
-				void handleFastForward(1, true);
-			}
-		}, intervalMs);
-
-		return () => clearInterval(timer);
-	});
-
 	const gearTags = $derived<VisualGearTag[]>(
-		game.activeHabits
-			.map((h) => h.visualTag)
-			.filter((t): t is VisualGearTag => Boolean(t))
+		game.activeHabits.map((h) => h.visualTag).filter((t): t is VisualGearTag => Boolean(t))
 	);
 
 	const nonStarterCount = $derived(game.activeHabits.filter((h) => !h.isStarter).length);
@@ -455,9 +448,7 @@
 			? ((inspectedToastIdx % orderedToasts.length) + orderedToasts.length) % orderedToasts.length
 			: 0
 	);
-	const inspectedToast = $derived(
-		orderedToasts.length > 0 ? orderedToasts[safeInspectIdx] : null
-	);
+	const inspectedToast = $derived(orderedToasts.length > 0 ? orderedToasts[safeInspectIdx] : null);
 
 	const SHORT_WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 	const iosWeekdayShort = $derived(SHORT_WEEKDAYS[(Math.max(1, game.day) - 1) % 7]);
@@ -468,6 +459,8 @@
 	const hudOnDarkBackdrop = $derived(isDark || isNightClock);
 	const portfolioSummary = $derived(computePortfolioSummary(ensureMarketState(game)));
 	const storyProgress = $derived(evaluateStoryProgress(game));
+	const unreadChats = $derived(countUnreadChats(game));
+	const endingArchetype = $derived(computeEndingArchetype(game));
 	const upcomingBills = $derived(getUpcomingBills(game));
 	const nextBillPreview = $derived.by(() => {
 		const { schedule, utilityInDays, rentInDays } = upcomingBills;
@@ -476,6 +469,10 @@
 		}
 		return { label: schedule.utilityName, amount: schedule.utilityAmount, days: utilityInDays };
 	});
+	/** Only alarm when tomorrow's bill would actually go unpaid (it falls to debt) */
+	const billDueSoon = $derived(nextBillPreview.days === 1);
+	const billShortfall = $derived(Math.max(0, nextBillPreview.amount - game.cash));
+	const billAtRisk = $derived(billDueSoon && billShortfall > 0);
 	const scenarioTitle = $derived(BUDGET_PRESETS[game.avatar.budgetPreset]?.title ?? 'Biobuddy');
 
 	const roomObjectsMap = $derived(getRoomObjectsForPreset(game.avatar.budgetPreset));
@@ -486,9 +483,30 @@
 			: 0
 	);
 
-	function cycleSimSpeed() {
-		simSpeed = simSpeed === 1 ? 2 : simSpeed === 2 ? 0 : 1;
+	const projectPct = $derived(Math.min(100, Math.round(game.projectProgress ?? 0)));
+	const day1Worked = $derived((game.roomUsesToday?.desk ?? 0) > 0 || (game.gigsDoneToday ?? 0) > 0);
+	const day1CheckedChat = $derived(unreadChats === 0);
+
+	function getRoomBuffBadge(id: RoomObjectId): string | null {
+		if (id === 'workout' && timeWindow.id === 'morning') return 'AM SUN 1.5x';
+		if (id === 'desk' && timeWindow.id === 'focus') return 'PEAK +25%';
+		if (id === 'desk' && (game.flowStreak ?? 0) >= 2) return 'FLOW 1.35x';
+		if (id === 'bed' && currentWeather === 'rainy') return 'RAIN -3 STR';
+		if (id === 'bed' && timeWindow.id === 'evening') return 'EARLY -0.25y';
+		return null;
 	}
+
+	function getRoomUsesLeft(id: RoomObjectId): { remaining: number; max: number } | null {
+		if (id === 'shelf' || id === 'mirror') return null;
+		const meta = roomObjectsMap[id];
+		if (!meta) return null;
+		return {
+			remaining: Math.max(0, meta.maxUsesPerDay - (game.roomUsesToday?.[id] ?? 0)),
+			max: meta.maxUsesPerDay
+		};
+	}
+
+	const hoveredRoomBuff = $derived(hoveredRoomMeta ? getRoomBuffBadge(hoveredRoomMeta.id) : null);
 
 	function formatSigned(val: number, prefix = '', decimals = 1): string {
 		const sign = val > 0 ? '+' : val < 0 ? '-' : '';
@@ -500,60 +518,33 @@
 		return `${sign}$${Math.abs(val).toFixed(2)}`;
 	}
 
-	async function handleDecision(
-		cardId: string,
-		action: 'adopt' | 'adopt_paylater' | 'dismiss'
-	) {
+	function handleDecision(cardId: string, action: 'adopt' | 'adopt_paylater' | 'dismiss') {
 		busyAction = `${cardId}:${action}`;
 		errorText = null;
 		const prev = game;
 		try {
-			if (storageMode === 'local') {
-				const next = applyLocalDecision(
-					{ state: game, snapshots, audits, feed },
-					cardId,
-					action
+			const next = applyLocalDecision({ state: game, snapshots, audits, feed }, cardId, action);
+			if (action === 'dismiss') {
+				retroSfx.playDismiss();
+				showThought('“Skipped. Keeping my sanity and my wallet.”', 3000);
+			} else if (action === 'adopt_paylater') {
+				retroSfx.playAdopt();
+				const momText = next.note.match(/Mom texted: (".*")/)?.[1];
+				showThought(
+					momText
+						? `“Split into 4 payments!” · Mom: ${momText}`
+						: '“Split into 4 payments! Future me will handle it.”',
+					momText ? 4600 : 3400
 				);
-				if (action === 'dismiss') {
-					retroSfx.playDismiss();
-					showThought('“Skipped. Keeping my sanity and my wallet.”', 3000);
-				} else if (action === 'adopt_paylater') {
-					retroSfx.playAdopt();
-					showThought('“Split into 4 payments! Future me will handle it.”', 3400);
-				} else {
-					retroSfx.playAdopt();
-					showThought('“Added to my daily routine.”', 3000);
-				}
-				spawnPopups(prev, next.state);
-				game = next.state;
-				snapshots = next.snapshots;
-				audits = next.audits;
-				feed = next.feed;
-				toastCursor = 0;
-				return;
+			} else {
+				retroSfx.playAdopt();
+				showThought('“Added to my daily routine.”', 3000);
 			}
-			const res = await fetch('/api/sim/decide', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ cardId, action })
-			});
-			const data = await res.json<{
-				error?: string;
-				state?: GameState;
-				snapshots?: TelemetryPoint[];
-				audits?: AuditLogEntry[];
-				feed?: NotificationCard[];
-				note?: string;
-			}>();
-			if (!res.ok || !data.state) {
-				errorText = data.error ?? 'Action failed.';
-				return;
-			}
-			spawnPopups(prev, data.state);
-			game = data.state;
-			snapshots = data.snapshots ?? snapshots;
-			audits = data.audits ?? audits;
-			feed = data.feed ?? feed;
+			spawnPopups(prev, next.state);
+			game = next.state;
+			snapshots = next.snapshots;
+			audits = next.audits;
+			feed = next.feed;
 			toastCursor = 0;
 		} catch (err) {
 			errorText = err instanceof Error ? err.message : 'Connection error.';
@@ -562,72 +553,40 @@
 		}
 	}
 
-	async function handleFastForward(days: 1 | 7 | 30 | 180, silentMidnight = false) {
+	function handleFastForward(days: 1 | 7 | 30 | 180, silentMidnight = false) {
 		busyAction = `ff:${days}`;
 		errorText = null;
 		const prev = game;
 		try {
-			if (storageMode === 'local') {
-				const { data: next, audit } = applyLocalFastForward(
-					{ state: game, snapshots, audits, feed },
-					days
-				);
-				if (!silentMidnight) retroSfx.playFastForward();
-				spawnPopups(prev, next.state);
-				game = next.state;
-				snapshots = next.snapshots;
-				audits = next.audits;
-				feed = next.feed;
-				toastCursor = 0;
-				activeAuditModal = audit;
-				if (days >= 7) {
-					auditDialogOpen = true;
-				} else if (
-					next.state.lastDailyRecap &&
-					next.state.status === 'active' &&
-					!next.state.activeDilemma
-				) {
-					activeDailyRecap = next.state.lastDailyRecap;
-					dailyRecapOpen = true;
-				} else {
-					const billFinding = audit.findings.find((f) => f.includes('Auto-paid'));
-					showThought(
-						billFinding
-							? `“Day ${next.state.day} — ${billFinding}”`
-							: `“Good morning! Day ${next.state.day} has started.”`,
-						3600
-					);
-				}
-				return;
-			}
-			const res = await fetch('/api/sim/fast-forward', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ days })
-			});
-			const data = await res.json<{
-				error?: string;
-				state?: GameState;
-				snapshots?: TelemetryPoint[];
-				audits?: AuditLogEntry[];
-				feed?: NotificationCard[];
-				audit?: ExecutiveAudit;
-			}>();
-			if (!res.ok || !data.state) {
-				errorText = data.error ?? 'Fast-forward failed.';
-				return;
-			}
-			spawnPopups(prev, data.state);
-			game = data.state;
-			snapshots = data.snapshots ?? snapshots;
-			audits = data.audits ?? audits;
-			feed = data.feed ?? feed;
+			const { data: next, audit } = applyLocalFastForward(
+				{ state: game, snapshots, audits, feed },
+				days
+			);
+			if (!silentMidnight) retroSfx.playFastForward();
+			spawnPopups(prev, next.state);
+			game = next.state;
+			snapshots = next.snapshots;
+			audits = next.audits;
+			feed = next.feed;
 			toastCursor = 0;
-			if (data.audit) {
-				activeAuditModal = data.audit;
-				if (days >= 7) {
-					auditDialogOpen = true;
-				}
+			activeAuditModal = audit;
+			if (days >= 7) {
+				auditDialogOpen = true;
+			} else if (
+				next.state.lastDailyRecap &&
+				next.state.status === 'active' &&
+				!next.state.activeDilemma
+			) {
+				activeDailyRecap = next.state.lastDailyRecap;
+				dailyRecapOpen = true;
+			} else {
+				const billFinding = audit.findings.find((f) => f.includes('Auto-paid'));
+				showThought(
+					billFinding
+						? `“Day ${next.state.day} — ${billFinding}”`
+						: `“Good morning! Day ${next.state.day} has started.”`,
+					3600
+				);
 			}
 		} catch (err) {
 			errorText = err instanceof Error ? err.message : 'Connection error.';
@@ -636,41 +595,17 @@
 		}
 	}
 
-	async function handleDropHabit(habitId: string) {
+	function handleDropHabit(habitId: string) {
 		busyAction = `drop:${habitId}`;
 		errorText = null;
 		const prev = game;
 		try {
-			if (storageMode === 'local') {
-				const next = applyLocalDropHabit({ state: game, snapshots, audits, feed }, habitId);
-				spawnPopups(prev, next.state);
-				game = next.state;
-				snapshots = next.snapshots;
-				audits = next.audits;
-				feed = next.feed;
-				return;
-			}
-			const res = await fetch('/api/sim/manage', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ kind: 'drop_habit', habitId })
-			});
-			const data = await res.json<{
-				error?: string;
-				state?: GameState;
-				snapshots?: TelemetryPoint[];
-				audits?: AuditLogEntry[];
-				feed?: NotificationCard[];
-			}>();
-			if (!res.ok || !data.state) {
-				errorText = data.error ?? 'Could not drop habit.';
-				return;
-			}
-			spawnPopups(prev, data.state);
-			game = data.state;
-			snapshots = data.snapshots ?? snapshots;
-			audits = data.audits ?? audits;
-			feed = data.feed ?? feed;
+			const next = applyLocalDropHabit({ state: game, snapshots, audits, feed }, habitId);
+			spawnPopups(prev, next.state);
+			game = next.state;
+			snapshots = next.snapshots;
+			audits = next.audits;
+			feed = next.feed;
 		} catch (err) {
 			errorText = err instanceof Error ? err.message : 'Could not drop habit.';
 		} finally {
@@ -678,41 +613,17 @@
 		}
 	}
 
-	async function handlePayDebt(amount: number) {
+	function handlePayDebt(amount: number) {
 		busyAction = `pay:${amount}`;
 		errorText = null;
 		const prev = game;
 		try {
-			if (storageMode === 'local') {
-				const next = applyLocalPayDebt({ state: game, snapshots, audits, feed }, amount);
-				spawnPopups(prev, next.state);
-				game = next.state;
-				snapshots = next.snapshots;
-				audits = next.audits;
-				feed = next.feed;
-				return;
-			}
-			const res = await fetch('/api/sim/manage', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ kind: 'pay_debt', amount })
-			});
-			const data = await res.json<{
-				error?: string;
-				state?: GameState;
-				snapshots?: TelemetryPoint[];
-				audits?: AuditLogEntry[];
-				feed?: NotificationCard[];
-			}>();
-			if (!res.ok || !data.state) {
-				errorText = data.error ?? 'Payment failed.';
-				return;
-			}
-			spawnPopups(prev, data.state);
-			game = data.state;
-			snapshots = data.snapshots ?? snapshots;
-			audits = data.audits ?? audits;
-			feed = data.feed ?? feed;
+			const next = applyLocalPayDebt({ state: game, snapshots, audits, feed }, amount);
+			spawnPopups(prev, next.state);
+			game = next.state;
+			snapshots = next.snapshots;
+			audits = next.audits;
+			feed = next.feed;
 		} catch (err) {
 			errorText = err instanceof Error ? err.message : 'Payment failed.';
 		} finally {
@@ -720,7 +631,7 @@
 		}
 	}
 
-	function openPhone(tab: PhoneAppTab = 'shop') {
+	function openPhone(tab: PhoneAppTab = 'home') {
 		saveSlots = listSaveSlots();
 		phoneTab = tab;
 		phoneOpen = true;
@@ -745,27 +656,17 @@
 
 		let reaction: string;
 		let wasBlocked: boolean;
-		if (storageMode === 'local') {
-			const res = applyLocalRoomObject(
-				{ state: game, snapshots, audits, feed },
-				objectId,
-				perfectBonus
-			);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.data.state);
-				game = res.data.state;
-				audits = res.data.audits;
-			}
-		} else {
-			const res = useRoomObject(game, objectId, perfectBonus);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.state);
-				game = res.state;
-			}
+		const res = applyLocalRoomObject(
+			{ state: game, snapshots, audits, feed },
+			objectId,
+			perfectBonus
+		);
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
 		}
 
 		if (wasBlocked) retroSfx.playBlocked();
@@ -783,8 +684,7 @@
 
 	function stepInspectedToast(delta: -1 | 1) {
 		if (orderedToasts.length <= 1) return;
-		inspectedToastIdx =
-			(safeInspectIdx + delta + orderedToasts.length) % orderedToasts.length;
+		inspectedToastIdx = (safeInspectIdx + delta + orderedToasts.length) % orderedToasts.length;
 	}
 
 	function handleInspectWheel(e: WheelEvent) {
@@ -811,11 +711,8 @@
 		}
 	}
 
-	async function handleInspectDecide(
-		cardId: string,
-		action: 'adopt' | 'adopt_paylater' | 'dismiss'
-	) {
-		await handleDecision(cardId, action);
+	function handleInspectDecide(cardId: string, action: 'adopt' | 'adopt_paylater' | 'dismiss') {
+		handleDecision(cardId, action);
 		if (feed.length === 0) {
 			inspectDialogOpen = false;
 		} else {
@@ -894,27 +791,17 @@
 
 		let reaction: string;
 		let wasBlocked: boolean;
-		if (storageMode === 'local') {
-			const res = applyLocalShopPurchase(
-				{ state: game, snapshots, audits, feed },
-				itemId,
-				usePayLater
-			);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.data.state);
-				game = res.data.state;
-				audits = res.data.audits;
-			}
-		} else {
-			const res = purchaseShopItem(game, itemId, usePayLater);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.state);
-				game = res.state;
-			}
+		const res = applyLocalShopPurchase(
+			{ state: game, snapshots, audits, feed },
+			itemId,
+			usePayLater
+		);
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
 		}
 
 		if (wasBlocked) retroSfx.playBlocked();
@@ -934,23 +821,13 @@
 
 		let reaction: string;
 		let wasBlocked: boolean;
-		if (storageMode === 'local') {
-			const res = applyLocalMarketBuy({ state: game, snapshots, audits, feed }, assetId, usdAmount);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.data.state);
-				game = res.data.state;
-				audits = res.data.audits;
-			}
-		} else {
-			const res = buyMarketAsset(game, assetId, usdAmount);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.state);
-				game = res.state;
-			}
+		const res = applyLocalMarketBuy({ state: game, snapshots, audits, feed }, assetId, usdAmount);
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
 		}
 
 		if (wasBlocked) retroSfx.playBlocked();
@@ -971,25 +848,14 @@
 		let reaction: string;
 		let wasBlocked: boolean;
 		let realizedPnl: number;
-		if (storageMode === 'local') {
-			const res = applyLocalMarketSell({ state: game, snapshots, audits, feed }, assetId, fraction);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			realizedPnl = res.realizedPnl;
-			if (!res.blocked) {
-				spawnPopups(prev, res.data.state);
-				game = res.data.state;
-				audits = res.data.audits;
-			}
-		} else {
-			const res = sellMarketAsset(game, assetId, fraction);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			realizedPnl = res.realizedPnl;
-			if (!res.blocked) {
-				spawnPopups(prev, res.state);
-				game = res.state;
-			}
+		const res = applyLocalMarketSell({ state: game, snapshots, audits, feed }, assetId, fraction);
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		realizedPnl = res.realizedPnl;
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
 		}
 
 		if (wasBlocked) retroSfx.playBlocked();
@@ -1011,25 +877,14 @@
 		let reaction: string;
 		let wasBlocked: boolean;
 		let realizedPnl: number;
-		if (storageMode === 'local') {
-			const res = applyLocalMarketSellAll({ state: game, snapshots, audits, feed });
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			realizedPnl = res.realizedPnl;
-			if (!res.blocked) {
-				spawnPopups(prev, res.data.state);
-				game = res.data.state;
-				audits = res.data.audits;
-			}
-		} else {
-			const res = sellAllMarketAssets(game);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			realizedPnl = res.realizedPnl;
-			if (!res.blocked) {
-				spawnPopups(prev, res.state);
-				game = res.state;
-			}
+		const res = applyLocalMarketSellAll({ state: game, snapshots, audits, feed });
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		realizedPnl = res.realizedPnl;
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
 		}
 
 		if (wasBlocked) retroSfx.playBlocked();
@@ -1044,23 +899,13 @@
 
 		let reaction: string;
 		let wasBlocked: boolean;
-		if (storageMode === 'local') {
-			const res = applyLocalWorkGig({ state: game, snapshots, audits, feed }, gigId, perfectBonus);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.data.state);
-				game = res.data.state;
-				audits = res.data.audits;
-			}
-		} else {
-			const res = performWorkGig(game, gigId, perfectBonus);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.state);
-				game = res.state;
-			}
+		const res = applyLocalWorkGig({ state: game, snapshots, audits, feed }, gigId, perfectBonus);
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
 		}
 
 		if (wasBlocked) retroSfx.playBlocked();
@@ -1098,23 +943,13 @@
 
 		let reaction: string;
 		let wasBlocked: boolean;
-		if (storageMode === 'local') {
-			const res = applyLocalNpcAction({ state: game, snapshots, audits, feed }, npcId, actionId);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.data.state);
-				game = res.data.state;
-				audits = res.data.audits;
-			}
-		} else {
-			const res = interactWithNpc(game, npcId, actionId);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.state);
-				game = res.state;
-			}
+		const res = applyLocalNpcAction({ state: game, snapshots, audits, feed }, npcId, actionId);
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
 		}
 
 		if (wasBlocked) retroSfx.playBlocked();
@@ -1122,6 +957,45 @@
 		else retroSfx.playAdopt();
 
 		showThought(reaction, 3800);
+	}
+
+	function handleChatReply(threadId: ChatSenderId, replyId: string) {
+		if (busyAction !== null) return;
+		errorText = null;
+		const prev = game;
+
+		let reaction: string;
+		let wasBlocked: boolean;
+		const res = applyLocalChatReply({ state: game, snapshots, audits, feed }, threadId, replyId);
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
+		}
+
+		if (wasBlocked) retroSfx.playBlocked();
+		else retroSfx.playAdopt();
+
+		showThought(reaction, 3800);
+	}
+
+	function handleChatRead(threadId: ChatSenderId) {
+		const next = markLocalChatRead({ state: game, snapshots, audits, feed }, threadId);
+		game = next.state;
+	}
+
+	function handleSleepNight() {
+		if (busyAction !== null) return;
+		if (currentHour < 23) {
+			// Early bedtime Deep Sleep Bio-Age bonus!
+			game = recordPath(
+				{ ...game, bioAge: Math.max(18, Math.round(((game.bioAge ?? 30) - 0.25) * 10) / 10) },
+				['rest']
+			);
+		}
+		handleFastForward(1);
 	}
 
 	function handleQuickRoomAction(objectId: RoomObjectId) {
@@ -1133,16 +1007,10 @@
 		if (!game.activeDilemma || busyAction !== null) return;
 		const prev = game;
 		let reaction: string;
-		if (storageMode === 'local') {
-			const res = applyLocalDilemmaChoice({ state: game, snapshots, audits, feed }, optionId);
-			game = res.data.state;
-			audits = res.data.audits;
-			reaction = res.reaction;
-		} else {
-			const res = resolveLifeDilemma(game, optionId);
-			game = res.state;
-			reaction = res.reaction;
-		}
+		const res = applyLocalDilemmaChoice({ state: game, snapshots, audits, feed }, optionId);
+		game = res.data.state;
+		audits = res.data.audits;
+		reaction = res.reaction;
 		retroSfx.playAdopt();
 		spawnPopups(prev, game);
 		showThought(reaction, 4000);
@@ -1153,40 +1021,27 @@
 			hairStyle: HairStyle;
 			hairColor: HairColor;
 			outfit: Outfit;
+			pants: Pants;
+			shoes: Shoes;
 			expression: Expression;
 		}>
 	) {
-		if (storageMode === 'local') {
-			const next = updateLocalAvatarStyle({ state: game, snapshots, audits, feed }, patch);
-			game = next.state;
-		} else {
-			game = { ...game, avatar: { ...game.avatar, ...patch } };
-		}
+		const next = updateLocalAvatarStyle({ state: game, snapshots, audits, feed }, patch);
+		game = next.state;
 		retroSfx.playAdopt();
 	}
 
 	const hasCat = $derived((game.roomUpgrades ?? []).includes('upg-room-cat'));
+	const roomStyle = $derived(getRoomStyle(game.roomStyle));
+	const ROOM_UPGRADES = SHOP_CATALOG.filter((item) => item.category === 'upgrade');
+	const ownedUpgrades = $derived(new Set(game.roomUpgrades ?? []));
 
-	const HAIR_OPTIONS: { id: HairStyle; label: string }[] = [
-		{ id: 'messy', label: 'Messy' },
-		{ id: 'bob', label: 'Bob' },
-		{ id: 'bun', label: 'Bun' },
-		{ id: 'curly', label: 'Curly' },
-		{ id: 'buzz', label: 'Buzz' }
-	];
-	const HAIR_COLOR_OPTIONS: { id: HairColor; hex: string; label: string }[] = [
-		{ id: 'espresso', hex: '#231e1d', label: 'Dark' },
-		{ id: 'chestnut', hex: '#5d371e', label: 'Brown' },
-		{ id: 'blonde', hex: '#d6ae55', label: 'Blonde' },
-		{ id: 'copper', hex: '#b44a22', label: 'Copper' },
-		{ id: 'silver', hex: '#9aa8ba', label: 'Silver' }
-	];
-	const OUTFIT_OPTIONS: { id: Outfit; label: string }[] = [
-		{ id: 'hoodie', label: 'Hoodie' },
-		{ id: 'athleisure', label: 'Active' },
-		{ id: 'linen', label: 'Linen' },
-		{ id: 'techvest', label: 'Tech Vest' }
-	];
+	function handleRoomStylePatch(patch: Parameters<typeof updateLocalRoomStyle>[1]) {
+		const next = updateLocalRoomStyle({ state: game, snapshots, audits, feed }, patch);
+		game = next.state;
+		retroSfx.playAdopt();
+	}
+
 	const MOOD_OPTIONS: { id: Expression; label: string }[] = [
 		{ id: 'optimistic', label: 'Ready' },
 		{ id: 'chill', label: 'Chill' },
@@ -1209,6 +1064,8 @@
 			hairColor={game.avatar.hairColor}
 			expression={game.avatar.expression}
 			outfit={game.avatar.outfit}
+			pants={game.avatar.pants}
+			shoes={game.avatar.shoes}
 			vitality={game.vitality}
 			energy={game.energy}
 			stress={game.stress}
@@ -1218,6 +1075,7 @@
 			{gearTags}
 			activeHabitCount={game.activeHabits.length}
 			roomUpgrades={game.roomUpgrades ?? []}
+			roomStyle={game.roomStyle}
 			{actionTrigger}
 			status={game.status}
 			cameraMode="full"
@@ -1227,6 +1085,9 @@
 			roomScenario={game.avatar.budgetPreset}
 			hourOfDay={currentHour}
 			weather={currentWeather}
+			flowActive={(game.flowStreak ?? 0) >= 2}
+			projectShipped={Boolean(game.projectShipped)}
+			completedTrophiesCount={metaProfile.completedScenarios.length}
 			onObjectClick={handleRoomObjectClick}
 			onObjectHover={(id: RoomObjectId | null) => {
 				hoveredRoomObj = id;
@@ -1235,107 +1096,522 @@
 		/>
 	</div>
 
-	<!-- TOP-LEFT HUD: FRAMELESS LIVE TIME & DAY + SPEED + SKIP CONTROLS -->
-	<div class="absolute top-3 left-3 z-20 flex flex-col gap-1.5 sm:top-4 sm:left-4">
-		<div class="flex items-center gap-2">
+	<!-- ULTRA-SLIM MOBILE TOP BAR (<640px): ~66px TOTAL HEIGHT, HIGH-CONTRAST, EXPANDABLE ON DEMAND -->
+	<header
+		class="absolute inset-x-0 top-0 z-20 flex flex-col gap-1.5 border-b border-border/80 bg-card/85 px-3 pt-[max(0.375rem,env(safe-area-inset-top))] pb-1.5 backdrop-blur-md sm:hidden"
+	>
+		<!-- Row 1 (Single Compact 32px Line): Time/Speed (Left) · Cash & Goal Drawer Toggle (Right) -->
+		<div class="flex min-h-8 items-center justify-between gap-2">
 			<div
-				class={cn(
-					'flex items-center gap-2',
-					hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-				)}
+				aria-label={`Time ${currentClock}, Day ${game.day}, ${hoursLeft} hours left today`}
+				class="flex min-h-8 items-center gap-1.5 text-left"
 			>
 				<PixelIcon
 					name={isNightClock ? 'moon' : 'sun'}
-					class={cn('size-4 shrink-0', isNightClock ? 'text-primary' : 'text-current')}
+					class={cn('size-3.5 shrink-0', isNightClock ? 'text-primary' : 'text-foreground')}
 				/>
-				<span class="metric-num text-2xl leading-none sm:text-[28px]">
-					{currentClock}
-				</span>
-				<span class="metric-num text-xs uppercase opacity-80 sm:text-sm">
-					{iosWeekdayShort} · D{game.day}
-				</span>
-			</div>
-			<button
-				type="button"
-				onclick={cycleSimSpeed}
-				aria-label={simSpeed === 0 ? 'Resume live clock' : simSpeed === 1 ? 'Speed up to 2x' : 'Pause live clock'}
-				title={simSpeed === 0 ? 'Paused (click for 1x)' : simSpeed === 1 ? 'Live 1x (click for 2x)' : 'Fast 2x (click to pause)'}
-				class={cn(
-					'metric-num flex min-h-7 items-center gap-1 px-1.5 py-0.5 text-[10px] uppercase',
-					simSpeed === 0 ? 'pixel-btn-red' : simSpeed === 2 ? 'pixel-btn-blue' : 'pixel-btn'
-				)}
-			>
-				<PixelIcon name={simSpeed === 0 ? 'pause' : 'play'} class="size-3" />
-				{simSpeed === 0 ? 'Pause' : `${simSpeed}x`}
-			</button>
-			<div
-				title={`${weatherMeta.label}: ${weatherMeta.buffNote}`}
-				class={cn(
-					'metric-num hidden items-center gap-1 text-[10px] uppercase sm:flex',
-					hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-				)}
-			>
-				<PixelIcon
-					name={currentWeather === 'rainy' || currentWeather === 'cloudy' ? 'cloud' : 'sun'}
-					class="size-3.5 text-primary"
-				/>
-				{weatherMeta.short}
-			</div>
-			<div
-				title={timeWindow.note}
-				class={cn(
-					'metric-num hidden items-center gap-1 text-[10px] uppercase md:flex',
-					timeWindow.id === 'latenight'
-						? 'text-system-red'
-						: timeWindow.id === 'focus'
-							? 'text-primary'
-							: '',
-					hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-				)}
-			>
-				· {timeWindow.short}
-			</div>
-		</div>
-
-		<div class="grid grid-cols-2 gap-1 sm:grid-cols-4">
-			{#each [1, 7, 30, 180] as const as jumpDays (jumpDays)}
-				<button
-					type="button"
-					disabled={busyAction !== null}
-					onclick={() => handleFastForward(jumpDays)}
+				<span class="metric-num text-sm leading-none text-foreground">{currentClock}</span>
+				<span class="metric-num text-[11px] text-muted-foreground uppercase">D{game.day}</span>
+				<span
 					class={cn(
-						'metric-num flex min-h-8 items-center justify-center gap-0.5 px-2 py-0.5 text-[11px] uppercase disabled:opacity-45',
-						jumpDays === 1 ? 'pixel-btn-blue' : 'pixel-btn',
-						(jumpDays === 30 || jumpDays === 180) && 'hidden sm:flex'
+						'metric-num flex items-center gap-0.5 border border-border/80 px-1 py-0.5 text-[9px] leading-none uppercase',
+						hoursLeft <= 3 ? 'bg-system-red text-white' : 'bg-secondary text-foreground'
 					)}
 				>
-					{#if busyAction === `ff:${jumpDays}`}
-						<Spinner class="size-3" />
+					{hoursLeft}h left
+				</span>
+			</div>
+
+			<div class="flex items-center gap-2">
+				<button
+					type="button"
+					onclick={() => openPhone('work')}
+					aria-label={`Cash ${formatCurrency(cashSpring.current)}. Tap to open Work and Bills.`}
+					class="flex min-h-8 items-center gap-1 text-right"
+				>
+					<PixelIcon name="coins" class="size-3.5 shrink-0 text-primary" />
+					<span class="metric-num text-sm leading-none text-foreground">
+						{formatCurrency(cashSpring.current)}
+					</span>
+					{#if billAtRisk}
+						<span
+							class="metric-num bg-system-red px-1 py-0.5 text-[9px] leading-none text-white uppercase"
+						>
+							-${nextBillPreview.amount}
+						</span>
 					{/if}
-					+{jumpDays}D
 				</button>
-			{/each}
+
+				<button
+					type="button"
+					aria-expanded={mobileHudExpanded}
+					aria-label="Toggle story goals, bill countdown, and weather details"
+					onclick={() => (mobileHudExpanded = !mobileHudExpanded)}
+					class={cn(
+						'metric-num flex min-h-7 items-center gap-1 border border-border/80 px-1.5 py-0.5 text-[10px] leading-none',
+						mobileHudExpanded ? 'bg-primary text-white' : 'bg-secondary/80 text-foreground'
+					)}
+				>
+					<PixelIcon
+						name="trophy"
+						class={cn('size-3 shrink-0', mobileHudExpanded ? 'text-white' : 'text-primary')}
+					/>
+					{storyProgress.completedCount}/{storyProgress.totalCount}
+				</button>
+			</div>
 		</div>
 
-		<!-- Compact 3-Act Story Rush, Bio-Age & Flow Streak Strip -->
+		<!-- Row 2 (Ultra-Compact 22px Strip): 4 Clean High-Contrast Horizontal Stat Meters -->
 		<button
 			type="button"
-			onclick={() => (storyIntroOpen = true)}
-			class={cn(
-				'metric-num flex flex-wrap items-center gap-1.5 self-start text-[10px] uppercase transition-opacity hover:opacity-80 sm:text-[11px]',
-				hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-			)}
+			onclick={() => openPhone('health')}
+			aria-label={`Health ${vitalitySpring.current.toFixed(0)}, Energy ${energySpring.current.toFixed(0)}, Stress ${stressSpring.current.toFixed(0)}, Routine ${game.routineMinutes} of ${game.frictionTolerance} minutes. Tap for full stats.`}
+			class="grid grid-cols-4 gap-2 text-left"
 		>
-			<PixelIcon name="trophy" class="size-3.5 text-primary" />
-			<span>Act {storyProgress.act.num}</span>
-			<span class="opacity-70">·</span>
-			<span>Goal {storyProgress.completedCount}/{storyProgress.totalCount}</span>
-			<span class="opacity-70">·</span>
-			<span>Bio {(game.bioAge ?? 30).toFixed(1)}y</span>
-			{#if (game.flowStreak ?? 0) >= 2}
-				<span class="text-primary">· Flow {game.flowStreak}D★</span>
-			{/if}
+			<!-- Health -->
+			<div class="flex flex-col gap-0.5">
+				<div class="flex items-center justify-between gap-1">
+					<PixelIcon
+						name="heart-solid"
+						class={cn(
+							'size-3 shrink-0',
+							game.vitality < 30
+								? 'text-system-red'
+								: game.vitality < 50
+									? 'text-system-orange'
+									: 'text-system-green'
+						)}
+					/>
+					<span class="metric-num text-[11px] leading-none text-foreground">
+						{vitalitySpring.current.toFixed(0)}
+					</span>
+				</div>
+				<div class="h-1 w-full bg-secondary">
+					<div
+						class={cn(
+							'h-full transition-all duration-200',
+							game.vitality < 30
+								? 'bg-system-red'
+								: game.vitality < 50
+									? 'bg-system-orange'
+									: 'bg-system-green'
+						)}
+						style={`width: ${Math.max(0, Math.min(100, vitalitySpring.current))}%`}
+					></div>
+				</div>
+			</div>
+
+			<!-- Energy -->
+			<div class="flex flex-col gap-0.5">
+				<div class="flex items-center justify-between gap-1">
+					<PixelIcon
+						name="zap-solid"
+						class={cn(
+							'size-3 shrink-0',
+							game.energy < 25
+								? 'text-system-red'
+								: game.energy < 45
+									? 'text-system-orange'
+									: 'text-primary'
+						)}
+					/>
+					<span class="metric-num text-[11px] leading-none text-foreground">
+						{energySpring.current.toFixed(0)}
+					</span>
+				</div>
+				<div class="h-1 w-full bg-secondary">
+					<div
+						class={cn(
+							'h-full transition-all duration-200',
+							game.energy < 25
+								? 'bg-system-red'
+								: game.energy < 45
+									? 'bg-system-orange'
+									: 'bg-primary'
+						)}
+						style={`width: ${Math.max(0, Math.min(100, energySpring.current))}%`}
+					></div>
+				</div>
+			</div>
+
+			<!-- Stress -->
+			<div class="flex flex-col gap-0.5">
+				<div class="flex items-center justify-between gap-1">
+					<PixelIcon
+						name="fire-solid"
+						class={cn(
+							'size-3 shrink-0',
+							game.stress >= 65
+								? 'text-system-red'
+								: game.stress >= 35
+									? 'text-system-orange'
+									: 'text-system-green'
+						)}
+					/>
+					<span class="metric-num text-[11px] leading-none text-foreground">
+						{stressSpring.current.toFixed(0)}
+					</span>
+				</div>
+				<div class="h-1 w-full bg-secondary">
+					<div
+						class={cn(
+							'h-full transition-all duration-200',
+							game.stress >= 65
+								? 'bg-system-red'
+								: game.stress >= 35
+									? 'bg-system-orange'
+									: 'bg-system-green'
+						)}
+						style={`width: ${Math.max(0, Math.min(100, stressSpring.current))}%`}
+					></div>
+				</div>
+			</div>
+
+			<!-- Routine -->
+			<div class="flex flex-col gap-0.5">
+				<div class="flex items-center justify-between gap-1">
+					<PixelIcon
+						name="clock-solid"
+						class={cn(
+							'size-3 shrink-0',
+							isOverloaded
+								? 'text-system-red'
+								: game.routineMinutes > game.frictionTolerance * 0.75
+									? 'text-system-orange'
+									: 'text-primary'
+						)}
+					/>
+					<span class="metric-num truncate text-[10px] leading-none text-foreground">
+						{game.routineMinutes}/{game.frictionTolerance}m
+					</span>
+				</div>
+				<div class="h-1 w-full bg-secondary">
+					<div
+						class={cn(
+							'h-full transition-all duration-200',
+							isOverloaded
+								? 'bg-system-red'
+								: game.routineMinutes > game.frictionTolerance * 0.75
+									? 'bg-system-orange'
+									: 'bg-primary'
+						)}
+						style={`width: ${Math.max(0, Math.min(100, (game.routineMinutes / Math.max(1, game.frictionTolerance)) * 100))}%`}
+					></div>
+				</div>
+			</div>
 		</button>
+
+		<!-- Optional On-Demand Details Strip (Collapsed by Default = Maximum 3D Room Space!) -->
+		{#if mobileHudExpanded}
+			<div class="flex flex-col gap-1.5 border-t border-border/50 pt-1.5 text-[11px]">
+				<div class="flex items-center justify-between gap-2">
+					<button
+						type="button"
+						onclick={() => {
+							mobileHudExpanded = false;
+							storyIntroOpen = true;
+						}}
+						class="metric-num flex items-center gap-1.5 text-foreground"
+					>
+						<PixelIcon name="trophy" class="size-3.5 text-primary" />
+						<span>
+							Act {storyProgress.act.num} · {storyProgress.completedCount}/{storyProgress.totalCount}
+							Goals
+						</span>
+						<span class="text-muted-foreground">· Bio {(game.bioAge ?? 30).toFixed(1)}y</span>
+					</button>
+					<span class="text-primary">
+						{game.projectShipped ? 'Shipped ★' : `${projectPct}%`}
+					</span>
+				</div>
+				<div class="flex items-center justify-between gap-2 text-muted-foreground">
+					<span>
+						{nextBillPreview.label}: <span class="text-system-red">-${nextBillPreview.amount}</span>
+						in {nextBillPreview.days}d
+					</span>
+					<span class="truncate">
+						{timeWindow.short} ({timeWindow.hint})
+					</span>
+				</div>
+				{#if game.debt > 0}
+					<div class="flex items-center justify-between gap-2">
+						<span class="metric-num text-system-red">
+							Debt: -{formatCurrency(debtSpring.current)}
+						</span>
+						<button
+							type="button"
+							disabled={busyAction !== null || game.cash < 10}
+							onclick={() => handlePayDebt(Math.min(game.cash, game.debt))}
+							class="pixel-btn-paylater px-2 py-0.5 text-[10px] font-bold uppercase disabled:opacity-45"
+						>
+							Clear Debt
+						</button>
+					</div>
+				{/if}
+			</div>
+		{/if}
+
+		{#if errorText}
+			<div role="alert" class="pixel-btn-red px-2 py-1 text-[11px]">
+				{errorText}
+			</div>
+		{/if}
+	</header>
+
+	<!-- TOP-LEFT HUD (Desktop & Tablet): TWO PIXEL-ALIGNED 268px MODULAR HUD CARDS -->
+	<div class="absolute top-4 left-4 z-20 hidden w-[268px] flex-col gap-2 sm:flex">
+		<!-- CARD 1: CLOCK, HOURS LEFT, WEATHER BONUS & END DAY -->
+		<div class="pixel-panel flex flex-col">
+			<!-- Top Row: Time + Date (Left) · Hours left today (Right) -->
+			<div class="flex items-center justify-between gap-2 px-3 py-2">
+				<div class="flex items-center gap-2">
+					<PixelIcon
+						name={isNightClock ? 'moon' : 'sun'}
+						class={cn('size-4 shrink-0', isNightClock ? 'text-primary' : 'text-foreground')}
+					/>
+					<div class="flex flex-col gap-0.5">
+						<span class="metric-num text-xl leading-none text-foreground">
+							{currentClock}
+						</span>
+						<span class="metric-num text-[10px] leading-none text-muted-foreground uppercase">
+							{iosWeekdayShort} · Day {game.day}
+						</span>
+					</div>
+				</div>
+
+				<!-- Turn-based day: hours remain until midnight; every action spends some -->
+				<span
+					title="The clock only moves when you act. Each action spends hours."
+					class={cn(
+						'metric-num border border-border px-1.5 py-1 text-[10px] uppercase',
+						hoursLeft <= 3 ? 'bg-system-red text-white' : 'bg-secondary/70 text-foreground'
+					)}
+				>
+					{hoursLeft}h left
+				</span>
+			</div>
+
+			<!-- Condition Strip: Weather + High-Contrast Active Window Bonus -->
+			<div
+				title={`${weatherMeta.label}: ${weatherMeta.buffNote} · ${timeWindow.note}`}
+				class="flex items-center justify-between gap-2 border-t border-border/45 px-3 py-1.5 text-[10px]"
+			>
+				<span class="flex items-center gap-1.5 text-muted-foreground">
+					<PixelIcon
+						name={currentWeather === 'rainy' || currentWeather === 'cloudy' ? 'cloud' : 'sun'}
+						class="size-3.5 shrink-0 text-primary"
+					/>
+					<span class="uppercase">{weatherMeta.label}</span>
+				</span>
+				<span
+					class={cn(
+						'metric-num px-1.5 py-0.5 text-[9px] uppercase',
+						timeWindow.id === 'latenight'
+							? 'bg-system-red/20 text-system-red'
+							: 'bg-primary/15 text-primary dark:bg-primary/25 dark:text-[#60a5fa]'
+					)}
+				>
+					{timeWindow.hint}
+				</span>
+			</div>
+
+			<!-- Focused Action Footer: one primary End Day / Sleep action -->
+			<div class="grid grid-cols-1 gap-1.5 px-2.5 pt-1 pb-2">
+				{#if currentHour >= 19}
+					<button
+						type="button"
+						disabled={busyAction !== null}
+						title={currentHour < 23
+							? 'Sleep early for -0.25y Deep Sleep Bio-Age bonus!'
+							: 'Sleep to start tomorrow'}
+						onclick={() => handleSleepNight()}
+						class="pixel-btn-blue metric-num flex min-h-8 items-center justify-center gap-1.5 px-2 text-[10px] uppercase disabled:opacity-45"
+					>
+						<PixelIcon name="moon" class="size-3.5" />
+						{currentHour < 23 ? 'Sleep -0.25y' : 'Sleep'}
+					</button>
+				{:else}
+					<button
+						type="button"
+						disabled={busyAction !== null}
+						onclick={() => handleFastForward(1)}
+						class="pixel-btn-blue metric-num flex min-h-8 items-center justify-center gap-1 px-2 text-[11px] uppercase disabled:opacity-45"
+					>
+						{#if busyAction === 'ff:1'}
+							<Spinner class="size-3" />
+						{/if}
+						Next Day
+					</button>
+				{/if}
+			</div>
+		</div>
+
+		<!-- CARD 2: UNIFIED STORY ACT, VISUAL GOAL PIPS, BIO-AGE & MILESTONE STATUS -->
+		<div class="pixel-panel flex flex-col">
+			<button
+				type="button"
+				onclick={() => (storyIntroOpen = true)}
+				class="flex items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-secondary/45"
+			>
+				<div class="flex flex-col gap-1">
+					<div class="flex items-center gap-1.5 text-[11px] text-foreground uppercase">
+						<PixelIcon name="trophy" class="size-3.5 shrink-0 text-primary" />
+						<span>Act {storyProgress.act.num}</span>
+						{#if (game.flowStreak ?? 0) >= 2}
+							<span
+								class="metric-num bg-primary/15 px-1 text-[9px] text-primary dark:bg-primary/25 dark:text-[#60a5fa]"
+							>
+								Flow {game.flowStreak}d★
+							</span>
+						{/if}
+					</div>
+					<!-- Crisp Visual Goal Pips -->
+					<div class="flex items-center gap-1.5">
+						<div class="flex items-center gap-1" aria-hidden="true">
+							{#each storyProgress.items as item (item.id)}
+								<span
+									class={cn(
+										'block size-2 border',
+										item.done ? 'border-system-green bg-system-green' : 'border-border bg-secondary'
+									)}
+								></span>
+							{/each}
+						</div>
+						<span class="metric-num text-[10px] text-muted-foreground uppercase">
+							{storyProgress.completedCount}/{storyProgress.totalCount} Goals
+						</span>
+					</div>
+				</div>
+
+				<!-- Color-Coded Bio-Age Pill -->
+				<div class="flex flex-col items-end gap-0.5">
+					<span class="text-[9px] text-muted-foreground uppercase">Bio Age</span>
+					<span
+						class={cn(
+							'metric-num text-xs leading-none',
+							(game.bioAge ?? 30) < 30
+								? 'text-system-green'
+								: (game.bioAge ?? 30) >= 32
+									? 'text-system-red'
+									: 'text-foreground'
+						)}
+					>
+						{(game.bioAge ?? 30).toFixed(1)}y
+					</span>
+				</div>
+			</button>
+
+			<!-- Project Milestone Footer (Compact Passive Badge Once Shipped!) -->
+			<button
+				type="button"
+				onclick={() => openPhone('work')}
+				title={`Work Desk & Gigs build ${storyProgress.story.projectName} (+$${storyProgress.story.projectPassivePay}/day passive income when shipped)`}
+				class="flex flex-col gap-1 border-t border-border/45 px-3 py-1.5 text-left transition-colors hover:bg-secondary/45"
+			>
+				{#if game.projectShipped}
+					<div class="flex items-center justify-between gap-2 text-[10px]">
+						<span class="flex min-w-0 items-center gap-1.5 text-foreground">
+							<PixelIcon name="check" class="size-3 shrink-0 text-system-green" />
+							<span class="truncate uppercase">{storyProgress.story.projectName}</span>
+						</span>
+						<span class="metric-num shrink-0 text-system-green uppercase">
+							+${storyProgress.story.projectPassivePay}/d
+						</span>
+					</div>
+				{:else}
+					<div class="metric-num flex items-center justify-between gap-2 text-[10px] uppercase">
+						<span class="truncate text-muted-foreground">{storyProgress.story.projectName}</span>
+						<span class="shrink-0 text-primary">{projectPct}%</span>
+					</div>
+					<div class="h-1.5 w-full bg-secondary">
+						<div
+							class="h-full bg-primary transition-all duration-300"
+							style={`width: ${projectPct}%`}
+						></div>
+					</div>
+				{/if}
+			</button>
+		</div>
+
+		<!-- Dismissible Day 1 Quick-Start Mini-Checklist -->
+		{#if game.day === 1 && !day1GuideDismissed && !storyIntroOpen && game.status === 'active'}
+			<div class="pixel-panel flex flex-col gap-2 p-3">
+				<div class="flex items-center justify-between gap-2">
+					<span class="flex items-center gap-1.5 text-[10px] text-primary uppercase">
+						<PixelIcon name="sparkles" class="size-3.5" />
+						Day 1 Checklist
+					</span>
+					<button
+						type="button"
+						aria-label="Dismiss Day 1 checklist"
+						onclick={() => (day1GuideDismissed = true)}
+						class="pixel-btn flex size-6 items-center justify-center text-muted-foreground hover:text-foreground"
+					>
+						<PixelIcon name="close" class="size-3" />
+					</button>
+				</div>
+				<div class="flex flex-col gap-1 text-[11px]">
+					<button
+						type="button"
+						onclick={() => handleQuickRoomAction('desk')}
+						class="flex items-center justify-between gap-2 px-1.5 py-1 text-left transition-colors hover:bg-secondary/60"
+					>
+						<span
+							class={cn(
+								'flex items-center gap-2',
+								day1Worked && 'text-muted-foreground line-through'
+							)}
+						>
+							<PixelIcon
+								name={day1Worked ? 'check' : 'laptop'}
+								class={cn('size-3 shrink-0', day1Worked ? 'text-system-green' : 'text-primary')}
+							/>
+							Work Desk or Gig
+						</span>
+						{#if !day1Worked}
+							<span class="text-[9px] text-primary uppercase">Go</span>
+						{/if}
+					</button>
+					<button
+						type="button"
+						onclick={() => openPhone('messages')}
+						class="flex items-center justify-between gap-2 px-1.5 py-1 text-left transition-colors hover:bg-secondary/60"
+					>
+						<span
+							class={cn(
+								'flex items-center gap-2',
+								day1CheckedChat && 'text-muted-foreground line-through'
+							)}
+						>
+							<PixelIcon
+								name={day1CheckedChat ? 'check' : 'smartphone'}
+								class={cn(
+									'size-3 shrink-0',
+									day1CheckedChat ? 'text-system-green' : 'text-primary'
+								)}
+							/>
+							Check Phone Chats
+						</span>
+						{#if !day1CheckedChat}
+							<span class="metric-num bg-system-red px-1.5 text-[9px] text-white">
+								{unreadChats}
+							</span>
+						{/if}
+					</button>
+					<button
+						type="button"
+						onclick={() => handleSleepNight()}
+						class="flex items-center justify-between gap-2 px-1.5 py-1 text-left transition-colors hover:bg-secondary/60"
+					>
+						<span class="flex items-center gap-2">
+							<PixelIcon name="moon" class="size-3 shrink-0 text-primary" />
+							Sleep before 23:00
+						</span>
+						<span class="text-[9px] text-system-green uppercase">-0.25y</span>
+					</button>
+				</div>
+			</div>
+		{/if}
 
 		<!-- Breaking Market News Alert Chip (Clickable to Trade) -->
 		{#if game.lastMarketNews}
@@ -1353,7 +1629,9 @@
 							game.lastMarketNews.impactPct >= 0 ? 'text-system-green' : 'text-system-red'
 						)}
 					>
-						{game.lastMarketNews.impactPct >= 0 ? '+' : ''}{Math.round(game.lastMarketNews.impactPct * 100)}%
+						{game.lastMarketNews.impactPct >= 0 ? '+' : ''}{Math.round(
+							game.lastMarketNews.impactPct * 100
+						)}%
 					</span>
 					· {game.lastMarketNews.headline}
 				</span>
@@ -1361,22 +1639,22 @@
 		{/if}
 
 		{#if errorText}
-			<div class="pixel-btn-red px-2 py-1 text-[11px]">
+			<div role="alert" class="pixel-btn-red px-2 py-1 text-[11px]">
 				{errorText}
 			</div>
 		{/if}
 	</div>
 
-	<!-- TOP-RIGHT CORNER HUD: REWORKED FRAMELESS LEVELS (CLEAR COPY + STATUS TONES) + WALLET -->
+	<!-- TOP-RIGHT CORNER HUD (Desktop & Tablet): SPACIOUS STAT RINGS + CLEAR WALLET & BILL ACTION -->
 	<aside
 		aria-label="Character levels"
-		class="absolute top-3 right-3 z-20 flex flex-col items-end gap-2 sm:top-4 sm:right-4"
+		class="absolute top-5 right-5 z-20 hidden flex-col items-end gap-3 sm:flex"
 	>
 		<button
 			type="button"
-			onclick={() => openPhone('stats')}
+			onclick={() => openPhone('health')}
 			aria-label="Open detailed biometrics and story goals"
-			class="grid grid-cols-2 gap-2.5 text-left transition-transform hover:scale-[1.02] sm:flex sm:items-center sm:gap-3.5"
+			class="flex items-start gap-4 text-left transition-transform hover:scale-[1.02]"
 		>
 			<StatRing
 				value={vitalitySpring.current}
@@ -1411,114 +1689,148 @@
 			<StatRing
 				value={Math.min(game.frictionTolerance, game.routineMinutes)}
 				max={game.frictionTolerance}
-				label="Daily Habit Load"
-				shortLabel="Load"
+				label="Daily Routine Time"
+				shortLabel="Routine"
 				displayValue={`${game.routineMinutes}/${game.frictionTolerance}m`}
 				icon="clock-solid"
-				tone={isOverloaded ? 'destructive' : game.routineMinutes > game.frictionTolerance * 0.75 ? 'warning' : 'info'}
+				tone={isOverloaded
+					? 'destructive'
+					: game.routineMinutes > game.frictionTolerance * 0.75
+						? 'warning'
+						: 'info'}
 				onDarkBackdrop={hudOnDarkBackdrop}
 			/>
 		</button>
 
-		<!-- Prominent Money Count -->
-		<div
-			class={cn(
-				'flex items-center gap-1.5',
-				hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-			)}
-		>
-			<PixelIcon name="coins" class="size-5 shrink-0 text-primary" />
-			<span class="metric-num text-xl leading-none tracking-tight sm:text-2xl">
-				{formatCurrency(cashSpring.current)}
-			</span>
-		</div>
-
-		<!-- Next Regular Bill Countdown + 1-Day Warning + Quick Work Shortcut -->
-		<button
-			type="button"
-			onclick={() => openPhone('work')}
-			class={cn(
-				'metric-num flex items-center gap-1 text-[10px] uppercase transition-opacity hover:opacity-80',
-				nextBillPreview.days === 1
-					? 'pixel-btn-red px-2 py-0.5 text-white'
-					: hudOnDarkBackdrop
-						? 'hud-float-dark'
-						: 'hud-float-light'
-			)}
-		>
-			{#if nextBillPreview.days === 1}
-				<span>Due Tomorrow: -${nextBillPreview.amount} · Earn</span>
-			{:else}
-				<span class="opacity-80">Bill:</span>
-				<span class="text-system-red">-${nextBillPreview.amount}</span>
-				<span class="opacity-75">in {nextBillPreview.days}d · Earn</span>
-			{/if}
-		</button>
-
-		{#if portfolioSummary.holdingCount > 0}
-			<button
-				type="button"
-				onclick={() => openPhone('invest')}
+		<!-- Wallet & Upcoming Bill Block -->
+		<div class="flex flex-col items-end gap-1.5">
+			<div
 				class={cn(
-					'metric-num flex items-center gap-1.5 text-[11px] uppercase transition-opacity hover:opacity-80',
+					'flex items-center gap-2',
 					hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
 				)}
 			>
-				<PixelIcon name="trending-up" class="size-3.5 text-primary" />
-				<span>Invest {formatCurrency(portfolioSummary.totalValue)}</span>
+				<PixelIcon name="coins" class="size-5 shrink-0 text-primary" />
+				<span class="metric-num text-2xl leading-none tracking-tight">
+					{formatCurrency(cashSpring.current)}
+				</span>
+			</div>
+
+			<!-- Clear Separation Between Bill Info & Interactive Earn CTA -->
+			<div class="flex items-center gap-2">
 				<span
 					class={cn(
-						portfolioSummary.unrealizedPnl >= 0 ? 'text-system-green' : 'text-system-red'
+						'metric-num text-[11px]',
+						billAtRisk
+							? 'text-system-red'
+							: hudOnDarkBackdrop
+								? 'hud-float-dark'
+								: 'hud-float-light'
 					)}
 				>
-					({portfolioSummary.unrealizedPnl >= 0 ? '+' : '-'}${Math.abs(portfolioSummary.unrealizedPnl).toFixed(0)})
+					{#if billAtRisk}
+						{nextBillPreview.label} due tomorrow (-${nextBillPreview.amount}) · short ${billShortfall.toFixed(
+							0
+						)}
+					{:else}
+						<span class="opacity-60">
+							Next bill -${nextBillPreview.amount}
+							{billDueSoon ? 'tomorrow' : `in ${nextBillPreview.days}d`}
+						</span>
+						<span class="text-system-green opacity-80">✓</span>
+					{/if}
 				</span>
-			</button>
-		{/if}
+				{#if billAtRisk}
+					<button
+						type="button"
+						onclick={() => openPhone('work')}
+						class="pixel-btn-red flex min-h-7 items-center gap-1 px-2 py-0.5 text-[10px] uppercase"
+					>
+						Earn
+					</button>
+				{/if}
+			</div>
 
-		{#if game.debt > 0}
-			<div class="flex items-center gap-1.5">
-				<span
+			{#if portfolioSummary.holdingCount > 0}
+				<button
+					type="button"
+					onclick={() => openPhone('invest')}
 					class={cn(
-						'metric-num text-xs uppercase text-system-red',
+						'metric-num flex items-center gap-1.5 text-[11px] transition-opacity hover:opacity-80',
 						hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
 					)}
 				>
-					Pay in 4 -{formatCurrency(debtSpring.current)}
-				</span>
-				<button
-					type="button"
-					disabled={busyAction !== null || game.cash < 10}
-					onclick={() => handlePayDebt(Math.min(50, game.cash, game.debt))}
-					class="pixel-btn px-1.5 py-0.5 text-[10px] uppercase disabled:opacity-40"
-				>
-					Pay $50
+					<PixelIcon name="trending-up" class="size-3.5 text-primary" />
+					<span>Portfolio {formatCurrency(portfolioSummary.totalValue)}</span>
+					<span
+						class={cn(
+							portfolioSummary.unrealizedPnl >= 0 ? 'text-system-green' : 'text-system-red'
+						)}
+					>
+						({portfolioSummary.unrealizedPnl >= 0 ? '+' : '-'}${Math.abs(
+							portfolioSummary.unrealizedPnl
+						).toFixed(0)})
+					</span>
 				</button>
-				<button
-					type="button"
-					disabled={busyAction !== null || game.cash < 10}
-					onclick={() => handlePayDebt(Math.min(game.cash, game.debt))}
-					class="pixel-btn-klarna px-1.5 py-0.5 text-[10px] font-bold uppercase disabled:opacity-40"
-				>
-					Clear
-				</button>
-			</div>
-		{/if}
+			{/if}
+
+			{#if game.debt > 0}
+				<div class="flex items-center gap-1.5 pt-0.5">
+					<span
+						class={cn(
+							'metric-num text-[11px] text-system-red',
+							hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
+						)}
+					>
+						Debt -{formatCurrency(debtSpring.current)}
+					</span>
+					<button
+						type="button"
+						disabled={busyAction !== null || game.cash < 10}
+						onclick={() => handlePayDebt(Math.min(50, game.cash, game.debt))}
+						class="pixel-btn min-h-7 px-2 py-0.5 text-[10px] uppercase disabled:opacity-40"
+					>
+						Pay $50
+					</button>
+					<button
+						type="button"
+						disabled={busyAction !== null || game.cash < 10}
+						onclick={() => handlePayDebt(Math.min(game.cash, game.debt))}
+						class="pixel-btn-paylater min-h-7 px-2 py-0.5 text-[10px] font-bold uppercase disabled:opacity-40"
+					>
+						Clear
+					</button>
+				</div>
+			{/if}
+		</div>
 	</aside>
 
 	<!-- CENTER OVERLAY: EPHEMERAL PIXEL THOUGHT CLOUD (DISAPPEARS WITH TIME) & DELTA POPUPS -->
-	<main class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-between pt-28 pb-24 sm:pt-14 sm:pb-6">
-		<!-- Stepped-Pixel Thought Cloud / iMessage Bubble Floating Above Avatar's Head (Auto-Hides!) -->
+	<main
+		class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-between pt-20 pb-28 sm:pt-14 sm:pb-6"
+	>
+		<!-- Flat Organic Pixel Thought Cloud (Distinct from Interactive Buttons!) -->
 		<div class="flex min-h-14 flex-col items-center gap-1.5 px-3">
+			<!-- Screen-reader announcement of the avatar's thoughts (visual cloud below is decorative) -->
+			<p class="sr-only" role="status" aria-live="polite">{reactionThought ?? ''}</p>
 			{#if reactionThought}
-				<div class="animate-in fade-in-0 zoom-in-95 flex flex-col items-center duration-150">
-					<div class="pixel-btn-blue relative max-w-[270px] px-3 py-1.5 text-center text-[11px] leading-snug text-white sm:max-w-[330px] sm:text-xs">
+				<div
+					class="flex animate-in flex-col items-center duration-150 fade-in-0 zoom-in-95"
+					aria-hidden="true"
+				>
+					<div
+						class="pixel-thought pointer-events-none relative max-w-[285px] px-3.5 py-2 text-center text-[11px] leading-relaxed italic sm:max-w-[340px] sm:text-xs"
+					>
 						{reactionThought}
 					</div>
-					<!-- Descending Pixel Thought Cloud Puffs Pointing Down to Avatar Head -->
-					<div class="mt-0.5 flex flex-col items-center gap-0.5" aria-hidden="true">
-						<span class="block size-2 border-2 border-border bg-primary"></span>
-						<span class="ml-2 block size-1.5 border border-border bg-primary"></span>
+					<!-- Soft Monochrome Descending Thought Puffs Pointing Down to Avatar -->
+					<div class="mt-1 flex flex-col items-center gap-1" aria-hidden="true">
+						<span
+							class="block size-2 border border-zinc-500/80 bg-white/95 dark:border-zinc-500 dark:bg-[#1c1c24]/95"
+						></span>
+						<span
+							class="ml-2.5 block size-1.5 border border-zinc-500/80 bg-white/95 dark:border-zinc-500 dark:bg-[#1c1c24]/95"
+						></span>
 					</div>
 				</div>
 			{/if}
@@ -1533,13 +1845,17 @@
 					)}
 				>
 					<PixelIcon name="trophy" class="size-3.5" />
-					{game.status === 'enlightened' ? 'Story Complete · View Ending' : 'Run Ended · View Epilogue'}
+					{game.status === 'enlightened'
+						? 'Story Complete · View Ending'
+						: 'Run Ended · View Epilogue'}
 				</button>
 			{/if}
 		</div>
 
 		<!-- Floating Stat Delta Popups (anchored right of center avatar) -->
-		<div class="pointer-events-none absolute top-[30%] left-[calc(50%+4.5rem)] flex flex-col gap-1.5 sm:left-[calc(50%+8.5rem)]">
+		<div
+			class="pointer-events-none absolute top-[30%] left-[calc(50%+4.5rem)] flex flex-col gap-1.5 sm:left-[calc(50%+8.5rem)]"
+		>
 			{#each popups as p (p.id)}
 				<div
 					class={cn(
@@ -1559,7 +1875,7 @@
 		<!-- Hover Interaction Prompt for Clickable 3D Room Objects -->
 		{#if hoveredRoomMeta}
 			<div class="pixel-panel mb-2 hidden items-center gap-2 px-3 py-1 text-xs sm:flex">
-				<span class="uppercase text-foreground">
+				<span class="text-foreground uppercase">
 					{hoveredRoomMeta.name}
 				</span>
 				<span class="text-muted-foreground">·</span>
@@ -1576,15 +1892,24 @@
 						({hoveredRoomRemaining}/{hoveredRoomMeta.maxUsesPerDay})
 					{/if}
 				</span>
+				{#if hoveredRoomBuff}
+					<span class="metric-num bg-primary px-1.5 py-0.5 text-[10px] text-white uppercase">
+						{hoveredRoomBuff}
+					</span>
+				{/if}
 			</div>
 		{:else}
-			<span class="sr-only">Tap or click furniture or the stack cupboard in your 3D room to interact.</span>
+			<span class="sr-only">
+				Tap or click furniture or the stack cupboard in your 3D room to interact.
+			</span>
 		{/if}
 	</main>
 
 	<!-- BOTTOM-LEFT (Desktop & Tablet): STACKED NOTIFICATION TOAST DECK -->
 	{#if orderedToasts.length > 0}
-		<div class="absolute bottom-3.5 left-3.5 z-20 hidden w-[min(360px,calc(100vw-2rem))] flex-col gap-1.5 sm:flex lg:w-[380px]">
+		<div
+			class="absolute bottom-3.5 left-3.5 z-20 hidden w-[min(360px,calc(100vw-2rem))] flex-col gap-1.5 sm:flex lg:w-[380px]"
+		>
 			<div class="flex items-center justify-between px-0.5 text-[10px] uppercase">
 				<div class="flex items-center gap-1">
 					<button
@@ -1592,7 +1917,8 @@
 						onclick={() => (toastExpanded = !toastExpanded)}
 						class="pixel-btn metric-num flex items-center gap-1 px-2 py-0.5 text-[10px] uppercase"
 					>
-						{orderedToasts.length} {orderedToasts.length === 1 ? 'Alert' : 'Alerts'}
+						{orderedToasts.length}
+						{orderedToasts.length === 1 ? 'Alert' : 'Alerts'}
 						{#if orderedToasts.length > 1}
 							<span class="text-primary">· {toastExpanded ? 'Stack' : 'Expand'}</span>
 						{/if}
@@ -1620,6 +1946,7 @@
 								canAffordCash={toastCard.upfrontCost <= 0 || game.cash >= toastCard.upfrontCost}
 								{busyAction}
 								bsImmunity={game.bsImmunity ?? 0}
+								hardcoreMode={Boolean(game.hardcoreMode)}
 								onDecide={handleDecision}
 								onInspect={handleInspectToast}
 							/>
@@ -1666,9 +1993,11 @@
 							{#key activeToast.id}
 								<FluidNotificationCard
 									card={activeToast}
-									canAffordCash={activeToast.upfrontCost <= 0 || game.cash >= activeToast.upfrontCost}
+									canAffordCash={activeToast.upfrontCost <= 0 ||
+										game.cash >= activeToast.upfrontCost}
 									{busyAction}
 									bsImmunity={game.bsImmunity ?? 0}
+									hardcoreMode={Boolean(game.hardcoreMode)}
 									onDecide={handleDecision}
 									onInspect={handleInspectToast}
 								/>
@@ -1678,52 +2007,45 @@
 				{/if}
 			</div>
 		</div>
-
-		<!-- MOBILE COMPACT ALERT PILL (Unobstructed 3D Room, Tap to Swipe Through Alerts) -->
-		{#if activeToast}
-			<button
-				type="button"
-				onclick={() => handleInspectToast(activeToast)}
-				class="pixel-panel absolute right-2.5 bottom-16 left-2.5 z-20 flex min-h-11 items-center gap-2.5 px-2.5 py-1.5 text-left sm:hidden"
-			>
-				<SenderAvatar
-					platform={activeToast.platform}
-					handle={activeToast.handle}
-					class="size-7 shrink-0"
-				/>
-				<div class="min-w-0 flex-1">
-					<div class="flex items-center justify-between gap-2 text-[9px] uppercase text-primary">
-						<span class="truncate">{activeToast.handle}</span>
-						<span class="metric-num shrink-0">{orderedToasts.length} Alerts · Tap</span>
-					</div>
-					<div class="truncate text-[11px] text-foreground">{activeToast.title}</div>
-				</div>
-				<PixelIcon name="chevron-right" class="size-4 shrink-0 text-primary" />
-			</button>
-		{/if}
 	{/if}
 
 	<!-- BOTTOM-RIGHT (Desktop & Tablet): ROOM QUICK-BAR POPOVER + PHONE BUTTON + COMPACT CONTROLS -->
 	<div class="absolute right-3.5 bottom-3.5 z-20 hidden flex-col items-end gap-1.5 sm:flex">
 		{#if roomBarOpen}
 			<div class="pixel-panel flex flex-wrap items-center justify-end gap-1 p-1.5">
-				{#each [
-					{ id: 'bed' as const, label: 'Bed', icon: 'bed' as const },
-					{ id: 'kitchen' as const, label: 'Eat', icon: 'coffee' as const },
-					{ id: 'workout' as const, label: 'Mat', icon: 'zap' as const },
-					{ id: 'desk' as const, label: 'Work', icon: 'laptop' as const },
-					{ id: 'shelf' as const, label: 'Stack', icon: 'archive' as const },
-					{ id: 'poster' as const, label: 'Poster', icon: 'sparkles' as const },
-					{ id: 'mirror' as const, label: 'Look', icon: 'user' as const }
-				] as act (act.id)}
+				{#each [{ id: 'bed' as const, label: 'Bed', icon: 'bed' as const }, { id: 'kitchen' as const, label: 'Eat', icon: 'coffee' as const }, { id: 'workout' as const, label: 'Mat', icon: 'zap' as const }, { id: 'desk' as const, label: 'Work', icon: 'laptop' as const }, { id: 'shelf' as const, label: 'Stack', icon: 'archive' as const }, { id: 'poster' as const, label: 'Poster', icon: 'sparkles' as const }, { id: 'mirror' as const, label: 'Look', icon: 'user' as const }] as act (act.id)}
+					{@const uses = getRoomUsesLeft(act.id)}
+					{@const buff = getRoomBuffBadge(act.id)}
 					<button
 						type="button"
 						disabled={busyAction !== null}
+						title={buff ? `${act.label} — Active Bonus: ${buff}` : act.label}
 						onclick={() => handleQuickRoomAction(act.id)}
-						class="pixel-btn flex min-h-8 items-center gap-1 px-2 py-0.5 text-[10px] uppercase disabled:opacity-45"
+						class={cn(
+							'relative flex min-h-8 items-center gap-1 px-2 py-0.5 text-[10px] uppercase disabled:opacity-45',
+							buff ? 'pixel-btn-blue' : 'pixel-btn',
+							uses && uses.remaining === 0 && 'opacity-55'
+						)}
 					>
-						<PixelIcon name={act.icon} class="size-3.5 text-primary" />
-						{act.label}
+						<PixelIcon
+							name={act.icon}
+							class={cn('size-3.5', buff ? 'text-white' : 'text-primary')}
+						/>
+						<span>{act.label}</span>
+						{#if uses}
+							<span
+								class={cn(
+									'metric-num text-[9px]',
+									buff ? 'text-white/85' : 'text-muted-foreground'
+								)}
+							>
+								{uses.remaining}/{uses.max}
+							</span>
+						{/if}
+						{#if buff}
+							<span class="text-[10px] leading-none text-white" aria-hidden="true">★</span>
+							<span class="sr-only">bonus active</span>
+						{/if}
 					</button>
 				{/each}
 				{#if hasCat}
@@ -1731,18 +2053,27 @@
 						type="button"
 						disabled={busyAction !== null}
 						onclick={() => handleQuickRoomAction('pet')}
-						class="pixel-btn-klarna flex min-h-8 items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase disabled:opacity-45"
+						class="pixel-btn-paylater flex min-h-8 items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase disabled:opacity-45"
 					>
 						<PixelIcon name="heart-solid" class="size-3.5" />
 						Mochi
 					</button>
 				{/if}
+				<button
+					type="button"
+					onclick={() => (decorDialogOpen = true)}
+					class="pixel-btn flex min-h-8 items-center gap-1 px-2 py-0.5 text-[10px] uppercase"
+				>
+					<PixelIcon name="sliders" class="size-3.5 text-primary" />
+					Decor
+				</button>
 			</div>
 		{/if}
 
 		<div class="flex items-center gap-1.5">
 			<button
 				type="button"
+				aria-expanded={roomBarOpen}
 				onclick={() => (roomBarOpen = !roomBarOpen)}
 				class={cn(
 					'flex min-h-10 items-center gap-1.5 px-2.5 py-1.5 text-xs uppercase',
@@ -1754,11 +2085,16 @@
 			</button>
 			<button
 				type="button"
-				onclick={() => openPhone(phoneTab)}
-				class="pixel-btn-blue flex min-h-10 items-center gap-2 px-3.5 py-1.5 text-xs uppercase"
+				onclick={() => openPhone(unreadChats > 0 ? 'messages' : 'home')}
+				class="pixel-btn-blue relative flex min-h-10 items-center gap-2 px-3.5 py-1.5 text-xs uppercase"
 			>
 				<PixelIcon name="smartphone" class="size-4" />
 				Phone
+				{#if unreadChats > 0}
+					<span class="metric-num bg-system-red px-1.5 py-0.5 text-[9px] text-white">
+						{unreadChats}
+					</span>
+				{/if}
 			</button>
 			<button
 				type="button"
@@ -1802,7 +2138,7 @@
 				type="button"
 				aria-label="Start new run"
 				disabled={busyAction !== null}
-				onclick={() => void onResetRun()}
+				onclick={() => onResetRun()}
 				class="pixel-btn-red flex min-h-10 items-center gap-1 px-2.5 py-1 text-xs uppercase disabled:opacity-45"
 			>
 				<PixelIcon name="reload" class="size-3.5" />
@@ -1811,19 +2147,39 @@
 		</div>
 	</div>
 
-	<!-- BOTTOM MOBILE DOCK + OPTIONAL ROOM QUICK-ACTIONS STRIP -->
-	<div class="absolute inset-x-2.5 bottom-2.5 z-20 flex flex-col gap-1.5 sm:hidden">
+	<!-- BOTTOM MOBILE DOCK (<640px): FULL-WIDTH ALERT PILL + CLEAN 4-BUTTON THUMB BAR + SAFE-AREA -->
+	<div
+		class="absolute inset-x-0 bottom-0 z-20 flex flex-col gap-2 px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden"
+	>
+		<!-- Full-Width Mobile Alert Pill (Never Cramped, Easy 48px Tap Target) -->
+		{#if !roomBarOpen && !mobileMenuOpen && activeToast}
+			<button
+				type="button"
+				onclick={() => handleInspectToast(activeToast)}
+				class="pixel-panel flex min-h-12 w-full items-center gap-2.5 px-3 py-2 text-left"
+			>
+				<SenderAvatar
+					platform={activeToast.platform}
+					handle={activeToast.handle}
+					class="size-8 shrink-0"
+				/>
+				<div class="min-w-0 flex-1">
+					<div class="flex items-center justify-between gap-2 text-[10px] text-primary uppercase">
+						<span class="truncate">{activeToast.handle}</span>
+						<span class="metric-num shrink-0">{orderedToasts.length} Alerts · Open</span>
+					</div>
+					<div class="truncate text-xs text-foreground">{activeToast.title}</div>
+				</div>
+				<PixelIcon name="chevron-right" class="size-4 shrink-0 text-primary" />
+			</button>
+		{/if}
+
+		<!-- Room Quick-Actions Popover -->
 		{#if roomBarOpen}
-			<div class="pixel-panel grid grid-cols-4 gap-1 p-1.5">
-				{#each [
-					{ id: 'bed' as const, label: 'Bed', icon: 'bed' as const },
-					{ id: 'kitchen' as const, label: 'Eat', icon: 'coffee' as const },
-					{ id: 'workout' as const, label: 'Mat', icon: 'zap' as const },
-					{ id: 'desk' as const, label: 'Work', icon: 'laptop' as const },
-					{ id: 'shelf' as const, label: 'Stack', icon: 'archive' as const },
-					{ id: 'poster' as const, label: 'Poster', icon: 'sparkles' as const },
-					{ id: 'mirror' as const, label: 'Look', icon: 'user' as const }
-				] as act (act.id)}
+			<div class="pixel-panel grid grid-cols-4 gap-1.5 p-2">
+				{#each [{ id: 'bed' as const, label: 'Bed', icon: 'bed' as const }, { id: 'kitchen' as const, label: 'Eat', icon: 'coffee' as const }, { id: 'workout' as const, label: 'Mat', icon: 'zap' as const }, { id: 'desk' as const, label: 'Work', icon: 'laptop' as const }, { id: 'shelf' as const, label: 'Stack', icon: 'archive' as const }, { id: 'poster' as const, label: 'Poster', icon: 'sparkles' as const }, { id: 'mirror' as const, label: 'Look', icon: 'user' as const }] as act (act.id)}
+					{@const uses = getRoomUsesLeft(act.id)}
+					{@const buff = getRoomBuffBadge(act.id)}
 					<button
 						type="button"
 						disabled={busyAction !== null}
@@ -1831,10 +2187,24 @@
 							roomBarOpen = false;
 							handleQuickRoomAction(act.id);
 						}}
-						class="pixel-btn flex min-h-10 flex-col items-center justify-center gap-0.5 text-[9px] uppercase"
+						class={cn(
+							'relative flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase',
+							buff ? 'pixel-btn-blue' : 'pixel-btn',
+							uses && uses.remaining === 0 && 'opacity-55'
+						)}
 					>
-						<PixelIcon name={act.icon} class="size-3.5 text-primary" />
-						{act.label}
+						<PixelIcon name={act.icon} class={cn('size-4', buff ? 'text-white' : 'text-primary')} />
+						<span>{act.label}</span>
+						{#if uses}
+							<span
+								class={cn(
+									'metric-num text-[9px] leading-none',
+									buff ? 'text-white/85' : 'text-muted-foreground'
+								)}
+							>
+								{uses.remaining}/{uses.max}
+							</span>
+						{/if}
 					</button>
 				{/each}
 				{#if hasCat}
@@ -1845,66 +2215,162 @@
 							roomBarOpen = false;
 							handleQuickRoomAction('pet');
 						}}
-						class="pixel-btn-klarna flex min-h-10 flex-col items-center justify-center gap-0.5 text-[9px] font-bold uppercase"
+						class="pixel-btn-paylater flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase"
 					>
-						<PixelIcon name="heart-solid" class="size-3.5" />
+						<PixelIcon name="heart-solid" class="size-4" />
 						Mochi
 					</button>
 				{/if}
+				<button
+					type="button"
+					onclick={() => {
+						roomBarOpen = false;
+						decorDialogOpen = true;
+					}}
+					class="pixel-btn flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase"
+				>
+					<PixelIcon name="sliders" class="size-4 text-primary" />
+					Decor
+				</button>
 			</div>
 		{/if}
 
-		<div class="grid grid-cols-6 gap-1.5">
+		<!-- Secondary Settings & Skip Popover (Keeps Destructive Reset Out of Primary Thumb Bar!) -->
+		{#if mobileMenuOpen}
+			<div class="pixel-panel flex flex-col gap-2 p-2.5">
+				<div class="grid grid-cols-3 gap-1.5">
+					<button
+						type="button"
+						onclick={toggleMusic}
+						class={cn(
+							'flex min-h-11 items-center justify-center gap-1.5 text-[10px] uppercase',
+							isMusicOn ? 'pixel-btn-blue' : 'pixel-btn'
+						)}
+					>
+						<PixelIcon name="music" class="size-3.5" />
+						Lo-Fi
+					</button>
+					<button
+						type="button"
+						onclick={toggleMute}
+						class="pixel-btn flex min-h-11 items-center justify-center gap-1.5 text-[10px] uppercase"
+					>
+						<PixelIcon name={isMuted ? 'volume-x' : 'volume-2'} class="size-3.5" />
+						{isMuted ? 'Muted' : 'SFX'}
+					</button>
+					<button
+						type="button"
+						onclick={toggleTheme}
+						class="pixel-btn flex min-h-11 items-center justify-center gap-1.5 text-[10px] uppercase"
+					>
+						<PixelIcon name={isDark ? 'sun' : 'moon'} class="size-3.5" />
+						{isDark ? 'Light' : 'Dark'}
+					</button>
+				</div>
+				<div class="grid grid-cols-1 gap-1.5">
+					<button
+						type="button"
+						disabled={busyAction !== null}
+						onclick={() => {
+							mobileMenuOpen = false;
+							onResetRun();
+						}}
+						class="pixel-btn-red flex min-h-11 items-center justify-center gap-1.5 text-[11px] uppercase disabled:opacity-45"
+					>
+						<PixelIcon name="reload" class="size-3.5" />
+						New Run
+					</button>
+				</div>
+			</div>
+		{/if}
+
+		<!-- Primary 4-Button Accessible Thumb Dock (All Targets >= 48px) -->
+		<nav aria-label="Mobile game actions" class="grid grid-cols-4 gap-2">
 			<button
 				type="button"
-				onclick={() => (roomBarOpen = !roomBarOpen)}
+				onclick={() => {
+					mobileMenuOpen = false;
+					roomBarOpen = !roomBarOpen;
+				}}
 				class={cn(
-					'flex min-h-11 flex-col items-center justify-center gap-0.5 text-[9px] uppercase',
+					'flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase',
 					roomBarOpen ? 'pixel-btn-ink' : 'pixel-btn'
 				)}
 			>
-				<PixelIcon name="home" class="size-3.5" />
+				<PixelIcon name="home" class="size-4" />
 				Room
 			</button>
+
 			<button
 				type="button"
-				onclick={() => openPhone(phoneTab)}
-				class="pixel-btn-blue col-span-2 flex min-h-11 items-center justify-center gap-1.5 text-xs uppercase"
+				onclick={() => {
+					roomBarOpen = false;
+					mobileMenuOpen = false;
+					openPhone(unreadChats > 0 ? 'messages' : 'home');
+				}}
+				class="pixel-btn-blue relative flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase"
 			>
 				<PixelIcon name="smartphone" class="size-4" />
 				Phone
+				{#if unreadChats > 0}
+					<span
+						class="metric-num absolute top-1 right-1 bg-system-red px-1 text-[9px] leading-tight text-white"
+					>
+						{unreadChats}
+					</span>
+				{/if}
 			</button>
+
+			{#if currentHour >= 19}
+				<button
+					type="button"
+					disabled={busyAction !== null}
+					onclick={() => {
+						roomBarOpen = false;
+						mobileMenuOpen = false;
+						handleSleepNight();
+					}}
+					class="pixel-btn-blue metric-num flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase disabled:opacity-45"
+				>
+					<PixelIcon name="moon" class="size-4" />
+					Sleep
+				</button>
+			{:else}
+				<button
+					type="button"
+					disabled={busyAction !== null}
+					onclick={() => {
+						roomBarOpen = false;
+						mobileMenuOpen = false;
+						handleFastForward(1);
+					}}
+					class="pixel-btn metric-num flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase disabled:opacity-45"
+				>
+					{#if busyAction === 'ff:1'}
+						<Spinner class="size-4" />
+					{:else}
+						<PixelIcon name="play" class="size-4 text-primary" />
+					{/if}
+					Next Day
+				</button>
+			{/if}
+
 			<button
 				type="button"
-				aria-label={isMusicOn ? 'Pause lo-fi music' : 'Play lo-fi music'}
-				onclick={toggleMusic}
+				aria-label="More options"
+				onclick={() => {
+					roomBarOpen = false;
+					mobileMenuOpen = !mobileMenuOpen;
+				}}
 				class={cn(
-					'flex min-h-11 flex-col items-center justify-center gap-0.5 text-[9px] uppercase',
-					isMusicOn ? 'pixel-btn-blue' : 'pixel-btn'
+					'flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase',
+					mobileMenuOpen ? 'pixel-btn-ink' : 'pixel-btn'
 				)}
 			>
-				<PixelIcon name="music" class="size-3.5" />
-				Lo-Fi
+				<PixelIcon name="menu" class="size-4" />
+				Menu
 			</button>
-			<button
-				type="button"
-				aria-label={isDark ? 'Light mode' : 'Dark mode'}
-				onclick={toggleTheme}
-				class="pixel-btn flex min-h-11 flex-col items-center justify-center gap-0.5 text-[9px] uppercase"
-			>
-				<PixelIcon name={isDark ? 'sun' : 'moon'} class="size-3.5" />
-				Theme
-			</button>
-			<button
-				type="button"
-				aria-label="Reset run"
-				onclick={() => void onResetRun()}
-				class="pixel-btn-red flex min-h-11 flex-col items-center justify-center gap-0.5 text-[9px] uppercase"
-			>
-				<PixelIcon name="reload" class="size-3.5" />
-				Reset
-			</button>
-		</div>
+		</nav>
 	</div>
 </div>
 
@@ -1927,21 +2393,23 @@
 	onMarketBuy={handleMarketBuy}
 	onMarketSell={handleMarketSell}
 	onMarketSellAll={handleMarketSellAll}
-	onPayDebt={(amount: number) => void handlePayDebt(amount)}
+	onPayDebt={(amount: number) => handlePayDebt(amount)}
 	onNpcAction={handleNpcAction}
+	onChatReply={handleChatReply}
+	onChatRead={handleChatRead}
 	onSwitchSlot={(slot: 1 | 2 | 3) => onSwitchSlot?.(slot)}
 	onOpenReceipt={() => (receiptOpen = true)}
 />
 
 <!-- PROTOCOL STACK CUPBOARD DRAWER (Opened by clicking the 3D Cupboard/Shelf in the Room) -->
 <Sheet.Root bind:open={routineSheetOpen}>
-	<Sheet.Content side="right" class="pixel-panel p-5">
-		<Sheet.Header class="p-0 text-left">
-			<Sheet.Title class="apple-title flex items-center gap-2 uppercase">
-				<PixelIcon name="archive" class="size-4 text-primary" />
+	<Sheet.Content side="right" class="pixel-panel gap-4 p-5">
+		<Sheet.Header class="gap-1.5 p-0 pr-11 text-left">
+			<Sheet.Title class="apple-title flex items-center gap-2 leading-tight uppercase">
+				<PixelIcon name="archive" class="size-4 shrink-0 text-primary" />
 				{roomObjectsMap.shelf.name}
 			</Sheet.Title>
-			<Sheet.Description class="metric-num">
+			<Sheet.Description class="metric-num text-xs text-muted-foreground">
 				{nonStarterCount}/{game.maxSlots} slots · {game.routineMinutes}/{game.frictionTolerance}m/day
 				{#if dailyRecurringCost > 0}
 					· -${dailyRecurringCost.toFixed(2)}/d
@@ -1952,23 +2420,23 @@
 			</Sheet.Description>
 		</Sheet.Header>
 
-		<ScrollArea class="flex-1 pr-2">
+		<ScrollArea class="min-h-0 flex-1">
 			<div class="pixel-inset flex flex-col">
 				{#each game.activeHabits as habit, idx (habit.id)}
 					{#if idx > 0}
 						<Separator />
 					{/if}
-					<div class="flex items-center justify-between gap-2.5 px-3 py-2.5">
-						<div class="flex min-w-0 items-center gap-2.5">
+					<div class="flex items-center justify-between gap-3 p-3">
+						<div class="flex min-w-0 items-center gap-3">
 							<PixelItemArt
 								id={habit.id}
 								visualTag={habit.visualTag}
 								title={habit.title}
-								class="size-10"
+								class="size-11"
 							/>
 							<div class="min-w-0">
 								<div class="truncate text-xs text-foreground">{habit.title}</div>
-								<div class="metric-num apple-caption text-muted-foreground">
+								<div class="metric-num apple-caption mt-0.5 text-muted-foreground">
 									Day {habit.dayAdopted} · {habit.dailyTimeMinutes}m/d
 									{#if habit.dailyCost > 0}
 										· -${habit.dailyCost.toFixed(2)}/d
@@ -1979,7 +2447,13 @@
 								</div>
 							</div>
 						</div>
-						{#if !habit.isStarter}
+						{#if habit.isStarter}
+							<span
+								class="shrink-0 border border-border/40 px-1.5 py-0.5 text-[9px] text-muted-foreground uppercase"
+							>
+								Starter
+							</span>
+						{:else}
 							<button
 								type="button"
 								aria-label={`Remove ${habit.title}`}
@@ -1999,13 +2473,15 @@
 
 <!-- EXECUTIVE AUDIT SUMMARY MODAL (WITH LIVE TRAJECTORY CHART) -->
 <Dialog.Root bind:open={auditDialogOpen}>
-	<Dialog.Content class="pixel-panel max-w-xl">
+	<Dialog.Content class="pixel-panel max-w-xl gap-3 p-4 sm:p-5">
 		{#if activeAuditModal}
-			<Dialog.Header class="text-left">
-				<span class="metric-num apple-caption uppercase text-muted-foreground">
+			<Dialog.Header class="pr-10 text-left">
+				<span class="metric-num apple-caption text-muted-foreground uppercase">
 					Day {activeAuditModal.dayStart} → Day {activeAuditModal.dayEnd} · {activeAuditModal.verdict}
 				</span>
-				<Dialog.Title class="apple-title pt-0.5">{activeAuditModal.headline}</Dialog.Title>
+				<Dialog.Title class="apple-title pt-0.5 uppercase">
+					{activeAuditModal.headline}
+				</Dialog.Title>
 			</Dialog.Header>
 
 			<div class="grid grid-cols-3 gap-2">
@@ -2070,8 +2546,8 @@
 	}}
 >
 	<Dialog.Content class="pixel-panel max-w-md">
-		<Dialog.Header class="text-left">
-			<span class="text-[10px] uppercase text-primary">{scenarioTitle}</span>
+		<Dialog.Header class="pr-10 text-left">
+			<span class="text-[10px] text-primary uppercase">{scenarioTitle}</span>
 			<Dialog.Title class="apple-title pt-0.5 uppercase">
 				{storyProgress.story.chapterTitle}
 			</Dialog.Title>
@@ -2082,7 +2558,7 @@
 
 		<!-- 3-Act Story Rush Roadmap -->
 		<div class="pixel-inset flex flex-col gap-1.5 p-2.5">
-			<div class="flex items-center justify-between text-[10px] uppercase text-primary">
+			<div class="flex items-center justify-between text-[10px] text-primary uppercase">
 				<span>3-Act Sprint · vs {storyProgress.story.rivalHandle}</span>
 				<span class="metric-num text-muted-foreground">
 					{storyProgress.story.projectName} ({game.projectProgress ?? 0}%)
@@ -2110,7 +2586,7 @@
 
 		<!-- Win Conditions Checklist -->
 		<div class="pixel-inset flex flex-col gap-1.5 p-3">
-			<div class="flex items-center justify-between text-[10px] uppercase text-primary">
+			<div class="flex items-center justify-between text-[10px] text-primary uppercase">
 				<span>How to Win</span>
 				<span class="metric-num text-muted-foreground">
 					Before Day {storyProgress.story.deadlineDay}
@@ -2118,7 +2594,12 @@
 			</div>
 			{#each storyProgress.items as goal (goal.id)}
 				<div class="flex items-center justify-between gap-2 text-xs">
-					<span class={cn('flex items-center gap-1.5', goal.done ? 'text-system-green' : 'text-foreground')}>
+					<span
+						class={cn(
+							'flex items-center gap-1.5',
+							goal.done ? 'text-system-green' : 'text-foreground'
+						)}
+					>
 						<PixelIcon name={goal.done ? 'check' : 'chevron-right'} class="size-3.5 shrink-0" />
 						{goal.label}
 					</span>
@@ -2140,7 +2621,8 @@
 				<PixelIcon name="fire-solid" class="mt-0.5 size-3.5 shrink-0 text-system-red" />
 				<span>
 					<strong class="text-foreground">How You Lose:</strong>
-					PayLater debt hits $2,000, Stress hits 95 with Energy ≤ 10, or Day {storyProgress.story.deadlineDay} ends without completing your goals.
+					PayLater debt hits $2,000, Stress hits 95 with Energy ≤ 10, or Day {storyProgress.story
+						.deadlineDay} ends without completing your goals.
 				</span>
 			</div>
 		</div>
@@ -2178,7 +2660,7 @@
 						? storyProgress.story.loseBurnoutEpilogue
 						: storyProgress.story.loseDeadlineEpilogue}
 
-		<Dialog.Header class="text-left">
+		<Dialog.Header class="pr-10 text-left">
 			<div class="flex items-center gap-2">
 				<span
 					class={cn(
@@ -2188,28 +2670,57 @@
 				>
 					{isWin ? 'You Won' : 'Game Over'}
 				</span>
-				<span class="metric-num text-[11px] uppercase text-muted-foreground">
+				<span class="metric-num text-[11px] text-muted-foreground uppercase">
 					{scenarioTitle} · Day {game.day}
 				</span>
 			</div>
 			<Dialog.Title class="apple-title pt-1 uppercase">{endTitle}</Dialog.Title>
+			{#if isWin}
+				<div class="mt-1 flex items-center gap-2">
+					<span class="bg-primary px-2 py-0.5 text-[10px] text-white uppercase">
+						{endingArchetype.title}
+					</span>
+					{#if game.hardcoreMode}
+						<span class="bg-system-red px-2 py-0.5 text-[10px] text-white uppercase">
+							HARDCORE
+						</span>
+					{/if}
+				</div>
+				<p class="pt-1 text-[11px] text-primary">{endingArchetype.tagline}</p>
+			{/if}
 			<Dialog.Description class="pt-1 text-xs leading-relaxed text-foreground">
 				{endEpilogue}
 			</Dialog.Description>
 		</Dialog.Header>
 
+		<!-- How you played: your choices quoted back to you -->
+		{@const verdict = goalVerdict(game)}
+		<section class="pixel-inset space-y-1.5 p-2.5" aria-label="How you played">
+			<div class="text-[10px] text-muted-foreground uppercase">How you played</div>
+			<ul class="space-y-1 text-[11px] leading-snug text-foreground">
+				{#each pathEpilogue(game) as line (line)}
+					<li>{line}</li>
+				{/each}
+			</ul>
+			<p class={cn('text-[11px]', verdict.met ? 'text-system-green' : 'text-system-red')}>
+				{verdict.text}
+			</p>
+		</section>
+
 		<!-- Final Scorecard -->
 		<div class="grid grid-cols-2 gap-2">
 			<div class="pixel-inset p-2.5">
-				<div class="text-[10px] uppercase text-muted-foreground">Final Health</div>
-				<div class="metric-num mt-0.5 text-base text-foreground">{game.vitality.toFixed(0)}/100</div>
+				<div class="text-[10px] text-muted-foreground uppercase">Final Health</div>
+				<div class="metric-num mt-0.5 text-base text-foreground">
+					{game.vitality.toFixed(0)}/100
+				</div>
 			</div>
 			<div class="pixel-inset p-2.5">
-				<div class="text-[10px] uppercase text-muted-foreground">Final Stress</div>
+				<div class="text-[10px] text-muted-foreground uppercase">Final Stress</div>
 				<div class="metric-num mt-0.5 text-base text-foreground">{game.stress.toFixed(0)}/100</div>
 			</div>
 			<div class="pixel-inset p-2.5">
-				<div class="text-[10px] uppercase text-muted-foreground">Net Worth</div>
+				<div class="text-[10px] text-muted-foreground uppercase">Net Worth</div>
 				<div
 					class={cn(
 						'metric-num mt-0.5 text-base',
@@ -2220,7 +2731,7 @@
 				</div>
 			</div>
 			<div class="pixel-inset p-2.5">
-				<div class="text-[10px] uppercase text-muted-foreground">PayLater Debt</div>
+				<div class="text-[10px] text-muted-foreground uppercase">PayLater Debt</div>
 				<div class="metric-num mt-0.5 text-base text-foreground">{formatCurrency(game.debt)}</div>
 			</div>
 		</div>
@@ -2249,7 +2760,7 @@
 			</button>
 			<button
 				type="button"
-				onclick={() => void onResetRun()}
+				onclick={() => onResetRun()}
 				class="pixel-btn-blue w-full py-2 text-xs uppercase"
 			>
 				New Scenario
@@ -2272,10 +2783,10 @@
 				inspectedToast.upfrontCost <= 0 || game.cash >= inspectedToast.upfrontCost}
 			{@const showBsXray = (game.bsImmunity ?? 0) >= 40 && inspectedToast.category === 'grift'}
 
-			<!-- Top Navigation & Close Row (Cleanly Aligned, Zero Overlap) -->
+			<!-- Top Navigation & Close Row (Balanced & Consistent With Global Close Button) -->
 			<div class="flex items-center justify-between gap-2 border-b border-border/25 pb-2.5">
-				{#if orderedToasts.length > 1}
-					<div class="flex items-center gap-1.5">
+				<div class="flex items-center gap-1.5">
+					{#if orderedToasts.length > 1}
 						<button
 							type="button"
 							onclick={() => stepInspectedToast(-1)}
@@ -2284,6 +2795,9 @@
 							<PixelIcon name="chevron-left" class="size-3" />
 							Prev
 						</button>
+						<span class="metric-num px-1 text-[10px] text-muted-foreground uppercase">
+							{safeInspectIdx + 1}/{orderedToasts.length}
+						</span>
 						<button
 							type="button"
 							onclick={() => stepInspectedToast(1)}
@@ -2292,15 +2806,12 @@
 							Next
 							<PixelIcon name="chevron-right" class="size-3" />
 						</button>
-					</div>
-					<span class="metric-num text-[10px] uppercase text-muted-foreground">
-						Alert {safeInspectIdx + 1} / {orderedToasts.length}
-					</span>
-				{:else}
-					<span class="metric-num text-[10px] uppercase text-muted-foreground">
-						Alert 1 / 1
-					</span>
-				{/if}
+					{:else}
+						<span class="metric-num text-[10px] text-muted-foreground uppercase">
+							Alert 1 / 1
+						</span>
+					{/if}
+				</div>
 				<button
 					type="button"
 					aria-label="Close message"
@@ -2316,7 +2827,7 @@
 					<SenderAvatar platform={inspectedToast.platform} handle={inspectedToast.handle} />
 					<div class="min-w-0">
 						<div class="truncate text-xs text-foreground">{inspectedToast.handle}</div>
-						<div class="text-[10px] uppercase text-muted-foreground">
+						<div class="text-[10px] text-muted-foreground uppercase">
 							{inspectedToast.platform} · {inspectedToast.timestampLabel}
 						</div>
 					</div>
@@ -2328,7 +2839,9 @@
 			<NotificationMedia card={inspectedToast} size="banner" />
 
 			{#if showBsXray}
-				<div class="flex items-center justify-between gap-2 border-2 border-system-red bg-system-red/10 px-2.5 py-1.5 text-[10px] uppercase text-system-red">
+				<div
+					class="flex items-center justify-between gap-2 border-2 border-system-red bg-system-red/10 px-2.5 py-1.5 text-[10px] text-system-red uppercase"
+				>
 					<span>BS Detector X-Ray · Predatory Grift</span>
 					<span class="metric-num">
 						{inspectedToast.dailyCost > 0
@@ -2344,14 +2857,14 @@
 
 			<!-- Satire Fine Print / Reality Note -->
 			<div class="pixel-inset p-2.5 text-[11px] leading-relaxed text-muted-foreground">
-				<span class="uppercase text-primary">Reality Check: </span>
+				<span class="text-primary uppercase">Reality Check: </span>
 				{inspectedToast.satireHook}
 			</div>
 
 			<!-- Clear Cost, Daily Burn & Time Breakdown -->
 			<div class="grid grid-cols-3 gap-1.5 text-center">
 				<div class="pixel-inset p-2">
-					<div class="text-[9px] uppercase text-muted-foreground">Upfront</div>
+					<div class="text-[9px] text-muted-foreground uppercase">Upfront</div>
 					<div class="metric-num mt-0.5 text-xs text-foreground">
 						{inspectedToast.upfrontCost > 0
 							? `$${inspectedToast.upfrontCost}`
@@ -2361,7 +2874,7 @@
 					</div>
 				</div>
 				<div class="pixel-inset p-2">
-					<div class="text-[9px] uppercase text-muted-foreground">Daily</div>
+					<div class="text-[9px] text-muted-foreground uppercase">Daily</div>
 					<div class="metric-num mt-0.5 text-xs text-foreground">
 						{#if inspectedToast.dailyLivingSavings}
 							+${inspectedToast.dailyLivingSavings.toFixed(2)}/d
@@ -2373,7 +2886,7 @@
 					</div>
 				</div>
 				<div class="pixel-inset p-2">
-					<div class="text-[9px] uppercase text-muted-foreground">Time Load</div>
+					<div class="text-[9px] text-muted-foreground uppercase">Time Load</div>
 					<div class="metric-num mt-0.5 text-xs text-foreground">
 						{inspectedToast.dailyTimeMinutes >= 0 ? '+' : ''}{inspectedToast.dailyTimeMinutes}m/d
 					</div>
@@ -2384,27 +2897,29 @@
 				<button
 					type="button"
 					disabled={busyAction !== null}
-					onclick={() => void handleInspectDecide(inspectedToast.id, 'dismiss')}
+					onclick={() => handleInspectDecide(inspectedToast.id, 'dismiss')}
 					class="pixel-btn min-h-9 flex-1 px-3 py-1.5 text-xs uppercase disabled:opacity-45"
 				>
 					Skip
 				</button>
 
-				{#if inspectedToast.payLaterEligible && inspectedToast.upfrontCost > 0}
+				{#if inspectedToast.payLaterEligible && inspectedToast.upfrontCost > 0 && !game.hardcoreMode}
 					<button
 						type="button"
 						disabled={busyAction !== null}
-						onclick={() => void handleInspectDecide(inspectedToast.id, 'adopt_paylater')}
-						class="pixel-btn-klarna metric-num min-h-9 flex-1 px-3 py-1.5 text-[11px] uppercase disabled:opacity-45"
+						onclick={() => handleInspectDecide(inspectedToast.id, 'adopt_paylater')}
+						class="pixel-btn-paylater metric-num min-h-9 flex-1 px-3 py-1.5 text-[11px] uppercase disabled:opacity-45"
 					>
-						<span class="font-bold">Pay in 4</span> · ${(inspectedToast.upfrontCost * 0.25).toFixed(0)}
+						<span class="font-bold">Pay in 4</span> · ${(inspectedToast.upfrontCost * 0.25).toFixed(
+							0
+						)}
 					</button>
 				{/if}
 
 				<button
 					type="button"
 					disabled={busyAction !== null}
-					onclick={() => void handleInspectDecide(inspectedToast.id, 'adopt')}
+					onclick={() => handleInspectDecide(inspectedToast.id, 'adopt')}
 					class="pixel-btn-blue min-h-9 flex-1 px-3 py-1.5 text-xs uppercase disabled:opacity-45"
 				>
 					{inspectedToast.upfrontCost > 0 ? (canAfford ? 'Buy Now' : 'Overdraft') : 'Try It'}
@@ -2423,7 +2938,7 @@
 				<div class="flex items-center gap-2.5">
 					<SenderAvatar platform={dilemma.platform} handle={dilemma.handle} />
 					<div class="min-w-0">
-						<span class="text-[10px] uppercase text-primary">
+						<span class="text-[10px] text-primary uppercase">
 							Day {game.day} · Story Event
 						</span>
 						<div class="truncate text-xs text-muted-foreground">{dilemma.handle}</div>
@@ -2443,7 +2958,7 @@
 						class={cn(
 							'flex flex-col items-start gap-0.5 px-3 py-2 text-left',
 							opt.debtDelta && opt.debtDelta > 0
-								? 'pixel-btn-klarna'
+								? 'pixel-btn-paylater'
 								: idx === 0
 									? 'pixel-btn-blue'
 									: 'pixel-btn'
@@ -2460,23 +2975,49 @@
 
 <!-- MID-RUN 3D MIRROR / WARDROBE EDITOR MODAL -->
 <Dialog.Root bind:open={mirrorDialogOpen}>
-	<Dialog.Content class="pixel-panel max-w-md">
-		<Dialog.Header class="text-left">
+	<Dialog.Content
+		class="pixel-panel max-h-[90dvh] max-w-lg grid-cols-[minmax(0,1fr)] overflow-y-auto"
+	>
+		<Dialog.Header class="pr-10 text-left">
 			<Dialog.Title class="apple-title flex items-center gap-2 uppercase">
 				<PixelIcon name="user" class="size-4 text-primary" />
 				Mirror &amp; Wardrobe
 			</Dialog.Title>
 			<Dialog.Description>
-				Change your hair, outfit, or expression live without resetting your run.
+				Restyle hair, clothes, shoes or mood any time. Free, and it won't reset your run.
 			</Dialog.Description>
 		</Dialog.Header>
 
 		<div class="flex flex-col gap-3">
+			<!-- Your body: changes with workouts and food over the run -->
+			<div class="pixel-inset flex flex-col gap-2 p-2.5">
+				<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+					<span class="text-[10px] text-muted-foreground uppercase">Your body</span>
+					<span class="metric-num text-foreground">{game.avatar.heightCm ?? 175} cm</span>
+					<span class="metric-num text-foreground">
+						Muscle {(game.avatar.muscle ?? 45).toFixed(1)}
+					</span>
+					<span class="metric-num text-foreground">
+						Body fat {(game.avatar.bodyFat ?? 35).toFixed(1)}
+					</span>
+				</div>
+				<BodyEffects
+					heightCm={game.avatar.heightCm}
+					muscle={game.avatar.muscle}
+					bodyFat={game.avatar.bodyFat}
+					roomUpgrades={game.roomUpgrades ?? []}
+				/>
+				<p class="text-[10px] text-muted-foreground">
+					Workouts build muscle and burn fat. Ramen and espresso deliveries add fat; salads and oats
+					trim it.
+				</p>
+			</div>
+
 			<!-- Hair Style -->
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[10px] uppercase text-muted-foreground">Hair Style</span>
+				<span class="text-[10px] text-muted-foreground uppercase">Hair Style</span>
 				<div class="grid grid-cols-5 gap-1">
-					{#each HAIR_OPTIONS as opt (opt.id)}
+					{#each HAIR_STYLE_OPTIONS as opt (opt.id)}
 						<button
 							type="button"
 							onclick={() => handleAvatarStylePatch({ hairStyle: opt.id })}
@@ -2485,7 +3026,13 @@
 								game.avatar.hairStyle === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
 							)}
 						>
-							<PixelOptionThumb kind="hair" value={opt.id} class="size-7" />
+							<PixelOptionThumb
+								kind="hair"
+								value={opt.id}
+								skinTone={game.avatar.skinTone}
+								hairColor={game.avatar.hairColor}
+								class="size-7"
+							/>
 							{opt.label}
 						</button>
 					{/each}
@@ -2494,38 +3041,99 @@
 
 			<!-- Hair Color -->
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[10px] uppercase text-muted-foreground">Hair Color</span>
-				<div class="grid grid-cols-5 gap-1">
+				<span class="text-[10px] text-muted-foreground uppercase">Hair Color</span>
+				<div class="grid grid-cols-6 gap-1">
 					{#each HAIR_COLOR_OPTIONS as opt (opt.id)}
 						<button
 							type="button"
+							title={opt.label}
+							aria-label={`Hair color ${opt.label}`}
+							aria-pressed={game.avatar.hairColor === opt.id}
 							onclick={() => handleAvatarStylePatch({ hairColor: opt.id })}
 							class={cn(
-								'flex items-center justify-center gap-1 py-1.5 text-[9px] uppercase',
-								game.avatar.hairColor === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
+								'h-8 border-2',
+								game.avatar.hairColor === opt.id
+									? 'border-primary ring-2 ring-primary'
+									: 'border-border'
+							)}
+							style={`background:${opt.hex};`}
+						></button>
+					{/each}
+				</div>
+			</div>
+
+			<!-- Top -->
+			<div class="flex flex-col gap-1.5">
+				<span class="text-[10px] text-muted-foreground uppercase">Top</span>
+				<div class="grid grid-cols-5 gap-1">
+					{#each TOP_OPTIONS as opt (opt.id)}
+						<button
+							type="button"
+							aria-pressed={game.avatar.outfit === opt.id}
+							onclick={() => handleAvatarStylePatch({ outfit: opt.id })}
+							class={cn(
+								'flex flex-col items-center gap-1 py-1.5 text-[9px] leading-tight uppercase',
+								game.avatar.outfit === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
 							)}
 						>
-							<span class="size-3 border border-border" style={`background:${opt.hex};`}></span>
+							<PixelOptionThumb
+								kind="top"
+								value={opt.id}
+								skinTone={game.avatar.skinTone}
+								class="size-7"
+							/>
 							{opt.label}
 						</button>
 					{/each}
 				</div>
 			</div>
 
-			<!-- Outfit -->
+			<!-- Bottoms -->
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[10px] uppercase text-muted-foreground">Outfit</span>
+				<span class="text-[10px] text-muted-foreground uppercase">Bottoms</span>
 				<div class="grid grid-cols-4 gap-1">
-					{#each OUTFIT_OPTIONS as opt (opt.id)}
+					{#each PANTS_OPTIONS as opt (opt.id)}
 						<button
 							type="button"
-							onclick={() => handleAvatarStylePatch({ outfit: opt.id })}
+							aria-pressed={game.avatar.pants === opt.id}
+							onclick={() => handleAvatarStylePatch({ pants: opt.id })}
 							class={cn(
-								'flex flex-col items-center gap-1 py-1.5 text-[9px] uppercase',
-								game.avatar.outfit === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
+								'flex flex-col items-center gap-1 py-1.5 text-[9px] leading-tight uppercase',
+								game.avatar.pants === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
 							)}
 						>
-							<PixelOptionThumb kind="outfit" value={opt.id} class="size-7" />
+							<PixelOptionThumb
+								kind="pants"
+								value={opt.id}
+								skinTone={game.avatar.skinTone}
+								class="size-7"
+							/>
+							{opt.label}
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<!-- Shoes -->
+			<div class="flex flex-col gap-1.5">
+				<span class="text-[10px] text-muted-foreground uppercase">Shoes</span>
+				<div class="grid grid-cols-6 gap-1">
+					{#each SHOE_OPTIONS as opt (opt.id)}
+						<button
+							type="button"
+							aria-pressed={game.avatar.shoes === opt.id}
+							onclick={() => handleAvatarStylePatch({ shoes: opt.id })}
+							class={cn(
+								'flex flex-col items-center gap-1 py-1.5 text-[9px] leading-tight uppercase',
+								game.avatar.shoes === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
+							)}
+						>
+							<PixelOptionThumb
+								kind="shoes"
+								value={opt.id}
+								skinTone={game.avatar.skinTone}
+								class="size-7"
+							/>
 							{opt.label}
 						</button>
 					{/each}
@@ -2534,7 +3142,7 @@
 
 			<!-- Expression -->
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[10px] uppercase text-muted-foreground">Mood</span>
+				<span class="text-[10px] text-muted-foreground uppercase">Mood</span>
 				<div class="grid grid-cols-4 gap-1">
 					{#each MOOD_OPTIONS as opt (opt.id)}
 						<button
@@ -2566,9 +3174,142 @@
 </Dialog.Root>
 
 <!-- KEYBOARD SHORTCUTS & CONTROLS HELP MODAL -->
+<!-- DECORATE: free paint / floor / lighting + shop furniture overview -->
+<Dialog.Root bind:open={decorDialogOpen}>
+	<Dialog.Content
+		class="pixel-panel max-h-[90dvh] max-w-lg grid-cols-[minmax(0,1fr)] overflow-y-auto"
+	>
+		<Dialog.Header class="pr-10 text-left">
+			<Dialog.Title class="apple-title flex items-center gap-2 uppercase">
+				<PixelIcon name="home" class="size-4 text-primary" />
+				Decorate
+			</Dialog.Title>
+			<Dialog.Description>
+				Paint, floors and lighting are free and change instantly. Furniture comes from the Shop and
+				each piece has a real effect.
+			</Dialog.Description>
+		</Dialog.Header>
+
+		<div class="flex flex-col gap-3">
+			<div class="flex flex-col gap-1.5">
+				<span class="text-[10px] text-muted-foreground uppercase">Wall Paint</span>
+				<div class="grid grid-cols-4 gap-1 sm:grid-cols-7">
+					{#each WALL_PAINT_OPTIONS as opt (opt.id)}
+						<button
+							type="button"
+							aria-pressed={roomStyle.wall === opt.id}
+							onclick={() => handleRoomStylePatch({ wall: opt.id })}
+							class={cn(
+								'flex flex-col items-center gap-1 p-1 text-[9px] leading-tight uppercase',
+								roomStyle.wall === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
+							)}
+						>
+							<span
+								class="h-6 w-full border-2 border-border"
+								style={`background:${opt.id === 'scenario' ? 'repeating-linear-gradient(45deg,#e4e4e7 0 4px,#a1a1aa 4px 8px)' : opt.light};`}
+								aria-hidden="true"
+							></span>
+							{opt.label}
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<div class="flex flex-col gap-1.5">
+				<span class="text-[10px] text-muted-foreground uppercase">Floor</span>
+				<div class="grid grid-cols-3 gap-1 sm:grid-cols-6">
+					{#each FLOOR_STYLE_OPTIONS as opt (opt.id)}
+						<button
+							type="button"
+							aria-pressed={roomStyle.floor === opt.id}
+							onclick={() => handleRoomStylePatch({ floor: opt.id })}
+							class={cn(
+								'flex flex-col items-center gap-1 p-1 text-[9px] leading-tight uppercase',
+								roomStyle.floor === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
+							)}
+						>
+							<span
+								class="h-6 w-full border-2 border-border"
+								style={`background:repeating-conic-gradient(${opt.light[0]} 0 25%, ${opt.light[1]} 0 50%) 0 0/8px 8px;`}
+								aria-hidden="true"
+							></span>
+							{opt.label}
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<div class="flex flex-col gap-1.5">
+				<span class="text-[10px] text-muted-foreground uppercase">Lighting Mood</span>
+				<div class="grid grid-cols-2 gap-1 sm:grid-cols-4">
+					{#each LIGHT_MOOD_OPTIONS as opt (opt.id)}
+						<button
+							type="button"
+							aria-pressed={roomStyle.light === opt.id}
+							onclick={() => handleRoomStylePatch({ light: opt.id })}
+							class={cn(
+								'flex flex-col items-start gap-0.5 px-2 py-1.5 text-left',
+								roomStyle.light === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
+							)}
+						>
+							<span class="text-[10px] uppercase">{opt.label}</span>
+							<span class="text-[9px] leading-tight opacity-75">{opt.hint}</span>
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<div class="flex flex-col gap-1.5">
+				<span class="text-[10px] text-muted-foreground uppercase">
+					Furniture · {ROOM_UPGRADES.filter((u) => ownedUpgrades.has(u.id))
+						.length}/{ROOM_UPGRADES.length} owned
+				</span>
+				<ul class="flex flex-col gap-1">
+					{#each ROOM_UPGRADES as item (item.id)}
+						{@const owned = ownedUpgrades.has(item.id)}
+						<li class="pixel-inset flex items-center gap-2 px-2 py-1.5">
+							<PixelIcon name={item.icon} class="size-4 shrink-0 text-primary" />
+							<div class="min-w-0 flex-1">
+								<div class="truncate text-[11px] text-foreground">{item.name}</div>
+								<div class="truncate text-[10px] text-muted-foreground">{item.effectLabel}</div>
+							</div>
+							{#if owned}
+								<span class="text-[10px] text-system-green uppercase">In room</span>
+							{:else}
+								<span class="metric-num text-[10px] text-muted-foreground">${item.price}</span>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			</div>
+		</div>
+
+		<Dialog.Footer class="gap-2">
+			<button
+				type="button"
+				onclick={() => {
+					decorDialogOpen = false;
+					openPhone('shop');
+				}}
+				class="pixel-btn-blue flex min-h-10 items-center justify-center gap-1.5 px-3 text-xs uppercase"
+			>
+				<PixelIcon name="shopping-bag" class="size-4" />
+				Shop furniture
+			</button>
+			<button
+				type="button"
+				onclick={() => (decorDialogOpen = false)}
+				class="pixel-btn min-h-10 px-3 text-xs uppercase"
+			>
+				Done
+			</button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
+
 <Dialog.Root bind:open={shortcutsOpen}>
 	<Dialog.Content class="pixel-panel max-w-sm">
-		<Dialog.Header class="text-left">
+		<Dialog.Header class="pr-10 text-left">
 			<Dialog.Title class="apple-title uppercase">Controls &amp; Shortcuts</Dialog.Title>
 			<Dialog.Description>
 				Click any 3D object in your room (or use the Room button) to care for needs and earn cash.
@@ -2576,18 +3317,11 @@
 		</Dialog.Header>
 
 		<div class="pixel-inset flex flex-col gap-1.5 p-3 text-xs">
-			{#each [
-				['Space', 'Pause / Resume live clock'],
-				['P', 'Open / Close Phone (Work, Shop, Invest, Stats, Log)'],
-				['S', 'Open Protocol Stack Cupboard'],
-				['1 / 2', 'Skip +1 Day / +7 Days'],
-				['A / D', 'Try / Skip active alert'],
-				['L', 'Toggle cozy Lo-Fi & Rain music'],
-				['M', 'Mute / Unmute retro SFX'],
-				['?', 'Toggle this shortcuts guide']
-			] as [keyLabel, desc] (keyLabel)}
+			{#each [['P', 'Open / Close Phone (Work, Shop, Invest, Stats, Log)'], ['S', 'Open Protocol Stack Cupboard'], ['1', 'End the day (sleep)'], ['A / D', 'Try / Skip active alert'], ['L', 'Toggle cozy Lo-Fi & Rain music'], ['M', 'Mute / Unmute retro SFX'], ['?', 'Toggle this shortcuts guide']] as [keyLabel, desc] (keyLabel)}
 				<div class="flex items-center justify-between gap-3">
-					<kbd class="border border-border bg-card px-1.5 py-0.5 text-[10px] uppercase text-primary">
+					<kbd
+						class="border border-border bg-card px-1.5 py-0.5 text-[10px] text-primary uppercase"
+					>
 						{keyLabel}
 					</kbd>
 					<span class="text-right text-[11px] text-foreground">{desc}</span>
@@ -2597,7 +3331,7 @@
 
 		<div class="pixel-inset flex items-center justify-between gap-2 px-3 py-2 text-xs">
 			<div>
-				<div class="text-[11px] uppercase text-foreground">Skill Mini-Games</div>
+				<div class="text-[11px] text-foreground uppercase">Skill Mini-Games</div>
 				<div class="text-[10px] text-muted-foreground">
 					5-second timing bonus on Desk, Workout &amp; Poster
 				</div>

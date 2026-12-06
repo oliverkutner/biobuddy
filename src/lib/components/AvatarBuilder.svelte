@@ -11,7 +11,15 @@
 	} from '@formisch/svelte';
 	import type { SubmitHandler } from '@formisch/svelte';
 	import * as v from 'valibot';
+	import BodyEffects from '#lib/components/BodyEffects.svelte';
 	import PixelIcon from '#lib/components/PixelIcon.svelte';
+	import {
+		HAIR_COLOR_OPTIONS,
+		HAIR_STYLE_OPTIONS,
+		PANTS_OPTIONS,
+		SHOE_OPTIONS,
+		TOP_OPTIONS
+	} from '#lib/avatar/wardrobe.js';
 	import PixelOptionThumb from '#lib/components/PixelOptionThumb.svelte';
 	import SimsStage3D from '#lib/components/SimsStage3D.svelte';
 	import * as Alert from '#lib/components/ui/alert/index.js';
@@ -30,25 +38,36 @@
 		type HairColor,
 		type HairStyle,
 		type Outfit,
+		type Pants,
+		type Shoes,
 		type PrimaryGoal,
+		type Sex,
 		type SkinTone,
 		type StarterItemId
 	} from '#lib/schemas/onboarding.js';
-	import { BODY_TYPE_META, BUDGET_PRESETS, STARTER_ITEMS } from '#lib/sim/deck.js';
+	import {
+		BIO_BACKUP_DAILY_DIVIDEND,
+		BODY_TYPE_META,
+		BUDGET_PRESETS,
+		GOAL_PERKS,
+		STARTER_ITEMS
+	} from '#lib/sim/deck.js';
 	import { getRoomObjectsForPreset } from '#lib/sim/engine.js';
-	import type { VisualGearTag } from '#lib/sim/types.js';
+	import type { RunOptions, VisualGearTag } from '#lib/sim/types.js';
 	import { cn } from '#lib/utils.js';
 
 	interface Props {
 		accountHandle: string;
+		initialPreset?: BudgetPreset;
 		isSubmitting: boolean;
 		serverError: string | null;
 		onBackToAccount: () => void;
-		onComplete: (avatar: AvatarBuilderOutput) => Promise<void> | void;
+		onComplete: (avatar: AvatarBuilderOutput, options: RunOptions) => Promise<void> | void;
 	}
 
 	let {
 		accountHandle,
+		initialPreset = 'broke-intern',
 		isSubmitting,
 		serverError,
 		onBackToAccount,
@@ -58,9 +77,14 @@
 	let step = $state<1 | 2 | 3>(1);
 	let manualZoom = $state<'auto' | 'full' | 'closeup'>('auto');
 	let focusZone = $state<'room' | 'face'>('room');
+	let hardcoreMode = $state(false);
+	let consentNudges = $state(false);
+	let consentBioBackup = $state(false);
 
 	const initialDisplayName = untrack(() =>
-		accountHandle === 'guest_subject' ? 'Alex' : accountHandle
+		accountHandle === 'guest_subject' || accountHandle.startsWith('player_')
+			? 'Alex'
+			: accountHandle
 	);
 
 	const avatarForm = createForm({
@@ -70,6 +94,7 @@
 		initialInput: {
 			displayName: initialDisplayName,
 			bodyType: 'average' as BodyType,
+			sex: 'unspecified' as Sex,
 			heightCm: 175,
 			muscle: 45,
 			bodyFat: 35,
@@ -78,8 +103,10 @@
 			hairColor: 'espresso' as HairColor,
 			expression: 'optimistic' as Expression,
 			outfit: 'hoodie' as Outfit,
+			pants: 'joggers' as Pants,
+			shoes: 'sneakers' as Shoes,
 			starterItems: ['water-bottle'] as StarterItemId[],
-			budgetPreset: 'broke-intern' as BudgetPreset,
+			budgetPreset: untrack(() => initialPreset),
 			primaryGoal: 'sanity' as PrimaryGoal
 		}
 	});
@@ -98,6 +125,8 @@
 	const liveHairColor = $derived(getInput(avatarForm, { path: ['hairColor'] }) ?? 'espresso');
 	const liveExpression = $derived(getInput(avatarForm, { path: ['expression'] }) ?? 'optimistic');
 	const liveOutfit = $derived(getInput(avatarForm, { path: ['outfit'] }) ?? 'hoodie');
+	const livePants = $derived(getInput(avatarForm, { path: ['pants'] }) ?? 'joggers');
+	const liveShoes = $derived(getInput(avatarForm, { path: ['shoes'] }) ?? 'sneakers');
 	const liveStarterItems = $derived(
 		(starterItemsField.input ?? []).filter((id): id is StarterItemId => Boolean(id))
 	);
@@ -129,22 +158,6 @@
 		{ id: 'deep', label: 'Deep', hex: '#6A3E29' }
 	];
 
-	const HAIR_SWATCHES: { id: HairColor; label: string; hex: string }[] = [
-		{ id: 'espresso', label: 'Espresso', hex: '#24201F' },
-		{ id: 'chestnut', label: 'Chestnut', hex: '#5D3920' },
-		{ id: 'blonde', label: 'Blonde', hex: '#D4AC56' },
-		{ id: 'copper', label: 'Copper', hex: '#B34D25' },
-		{ id: 'silver', label: 'Silver', hex: '#94A3B8' }
-	];
-
-	const HAIR_STYLES: { id: HairStyle; label: string }[] = [
-		{ id: 'messy', label: 'Textured' },
-		{ id: 'buzz', label: 'Buzz' },
-		{ id: 'bob', label: 'Bob' },
-		{ id: 'bun', label: 'Bun' },
-		{ id: 'curly', label: 'Curly' }
-	];
-
 	const EXPRESSIONS: { id: Expression; label: string }[] = [
 		{ id: 'optimistic', label: 'Bright' },
 		{ id: 'skeptical', label: 'Skeptical' },
@@ -152,12 +165,28 @@
 		{ id: 'chill', label: 'Chill' }
 	];
 
-	const OUTFITS: { id: Outfit; label: string }[] = [
-		{ id: 'hoodie', label: 'Hoodie' },
-		{ id: 'athleisure', label: 'Active' },
-		{ id: 'linen', label: 'Linen' },
-		{ id: 'techvest', label: 'Vest' }
+	const SEXES: { id: Sex; label: string }[] = [
+		{ id: 'female', label: 'Female' },
+		{ id: 'male', label: 'Male' },
+		{ id: 'unspecified', label: 'Skip' }
 	];
+
+	const terms = $derived([
+		{
+			id: 'bio',
+			title: 'Biological Backup',
+			effect: `+$${BIO_BACKUP_DAILY_DIVIDEND}/day data dividend · ads hunt you harder when you're tired`,
+			on: consentBioBackup,
+			toggle: () => (consentBioBackup = !consentBioBackup)
+		},
+		{
+			id: 'nudges',
+			title: 'Algorithmic Nudges',
+			effect: 'Grift ads ×1.5. Upside: a free trial of nothing.',
+			on: consentNudges,
+			toggle: () => (consentNudges = !consentNudges)
+		}
+	]);
 
 	const GOALS: { id: PrimaryGoal; label: string }[] = [
 		{ id: 'sleep', label: 'Sleep like a mammal' },
@@ -172,10 +201,12 @@
 		setInput(avatarForm, { path: ['muscle'], input: Math.floor(15 + Math.random() * 75) });
 		setInput(avatarForm, { path: ['bodyFat'], input: Math.floor(15 + Math.random() * 70) });
 		setInput(avatarForm, { path: ['skinTone'], input: pick(SKIN_SWATCHES).id });
-		setInput(avatarForm, { path: ['hairStyle'], input: pick(HAIR_STYLES).id });
-		setInput(avatarForm, { path: ['hairColor'], input: pick(HAIR_SWATCHES).id });
+		setInput(avatarForm, { path: ['hairStyle'], input: pick(HAIR_STYLE_OPTIONS).id });
+		setInput(avatarForm, { path: ['hairColor'], input: pick(HAIR_COLOR_OPTIONS).id });
 		setInput(avatarForm, { path: ['expression'], input: pick(EXPRESSIONS).id });
-		setInput(avatarForm, { path: ['outfit'], input: pick(OUTFITS).id });
+		setInput(avatarForm, { path: ['outfit'], input: pick(TOP_OPTIONS).id });
+		setInput(avatarForm, { path: ['pants'], input: pick(PANTS_OPTIONS).id });
+		setInput(avatarForm, { path: ['shoes'], input: pick(SHOE_OPTIONS).id });
 	}
 
 	function toggleStarterItem(id: StarterItemId) {
@@ -204,6 +235,7 @@
 			const res = v.safeParse(AvatarStep1Schema, {
 				displayName: getInput(avatarForm, { path: ['displayName'] }),
 				bodyType: liveBodyType,
+				sex: getInput(avatarForm, { path: ['sex'] }),
 				heightCm: liveHeightCm,
 				muscle: liveMuscle,
 				bodyFat: liveBodyFat
@@ -226,6 +258,8 @@
 				hairColor: liveHairColor,
 				expression: liveExpression,
 				outfit: liveOutfit,
+				pants: livePants,
+				shoes: liveShoes,
 				starterItems: liveStarterItems
 			});
 			setErrors(avatarForm, { path: ['starterItems'], errors: null });
@@ -272,13 +306,20 @@
 	}
 
 	const handleSubmit: SubmitHandler<typeof AvatarBuilderSchema> = async (output) => {
-		await onComplete({
-			...output,
-			bodyType: liveBodyType,
-			heightCm: liveHeightCm,
-			muscle: liveMuscle,
-			bodyFat: liveBodyFat
-		});
+		await onComplete(
+			{
+				...output,
+				bodyType: liveBodyType,
+				heightCm: liveHeightCm,
+				muscle: liveMuscle,
+				bodyFat: liveBodyFat
+			},
+			{
+				hardcoreMode,
+				consentAlgorithmicNudges: consentNudges,
+				consentBiologicalBackup: consentBioBackup
+			}
+		);
 	};
 </script>
 
@@ -287,14 +328,14 @@
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<div class="flex items-center gap-2">
 			<PixelIcon name="user" class="size-5 text-primary" />
-			<h1 class="apple-title uppercase text-foreground">Create Subject</h1>
+			<h1 class="apple-title uppercase text-foreground">Create Your Character</h1>
 		</div>
 
 		<nav aria-label="Setup steps" class="flex flex-wrap items-center gap-1.5">
 			{#each [
-				{ n: 1 as const, label: '1. Body & Room' },
-				{ n: 2 as const, label: '2. Style & Gear' },
-				{ n: 3 as const, label: '3. Start' }
+				{ n: 1 as const, label: '1. Body' },
+				{ n: 2 as const, label: '2. Look & Gear' },
+				{ n: 3 as const, label: '3. Goal & Terms' }
 			] as item (item.n)}
 				<button
 					type="button"
@@ -325,9 +366,9 @@
 	{/if}
 
 	<Form of={avatarForm} onsubmit={handleSubmit} class="grid items-start gap-4 lg:grid-cols-12">
-		<!-- LEFT / TOP (Mobile & Tablet): LIVE 3D CHARACTER + SCENARIO ROOM -->
-		<div class="pixel-panel flex flex-col gap-3 p-3 lg:sticky lg:top-16 lg:col-span-5">
-			<div class="pixel-inset relative h-[300px] w-full overflow-hidden sm:h-[380px] lg:h-[460px]">
+		<!-- LEFT / TOP (Sticky Compact on Mobile, Full Stage on Desktop): LIVE 3D CHARACTER + SCENARIO ROOM -->
+		<div class="pixel-panel sticky top-14 z-10 flex flex-col gap-2.5 p-2.5 sm:static sm:p-3 lg:sticky lg:top-16 lg:col-span-5">
+			<div class="pixel-inset relative h-[210px] w-full overflow-hidden sm:h-[360px] lg:h-[460px]">
 				<SimsStage3D
 					bodyType={liveBodyType}
 					heightCm={liveHeightCm}
@@ -338,6 +379,8 @@
 					hairColor={liveHairColor}
 					expression={liveExpression}
 					outfit={liveOutfit}
+					pants={livePants}
+					shoes={liveShoes}
 					vitality={activeBodyMeta.startingVitality}
 					energy={activeBodyMeta.startingEnergy}
 					stress={activeBodyMeta.startingStress}
@@ -430,6 +473,36 @@
 						{/snippet}
 					</Field>
 
+					<!-- Sex: only changes which advertisers target you -->
+					<Field of={avatarForm} path={['sex']}>
+						{#snippet children(field)}
+							<div class="flex flex-col gap-2">
+								<div class="flex items-center justify-between gap-2">
+									<span class="text-xs uppercase text-muted-foreground">Sex</span>
+									<span class="apple-caption text-muted-foreground">
+										Only changes which ads hunt you
+									</span>
+								</div>
+								<div class="grid grid-cols-3 gap-2" role="group" aria-label="Sex">
+									{#each SEXES as opt (opt.id)}
+										{@const selected = (field.input ?? 'unspecified') === opt.id}
+										<button
+											type="button"
+											aria-pressed={selected}
+											onclick={() => field.onInput(opt.id)}
+											class={cn(
+												'min-h-11 px-2 text-[11px] uppercase',
+												selected ? 'pixel-btn-blue' : 'pixel-btn'
+											)}
+										>
+											{opt.label}
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/snippet}
+					</Field>
+
 					<!-- Continuous Body Sliders: Height, Muscle, Body Fat -->
 					<div class="pixel-inset flex flex-col gap-4 p-3.5">
 						<div class="flex items-center justify-between">
@@ -511,59 +584,17 @@
 							{/snippet}
 						</Field>
 
+						<BodyEffects heightCm={liveHeightCm} muscle={liveMuscle} bodyFat={liveBodyFat} />
+
 						<p class="apple-caption text-muted-foreground">
 							{activeBodyMeta.algorithmBias}
 						</p>
 					</div>
-
-					<!-- 6 Life Scenarios & 3D Rooms -->
-					<Field of={avatarForm} path={['budgetPreset']}>
-						{#snippet children(field)}
-							<UiField.Field>
-								<UiField.FieldLabel class="text-xs uppercase text-muted-foreground">
-									Life Scenario & Starting 3D Room (6 Profiles)
-								</UiField.FieldLabel>
-								<div class="grid gap-2 sm:grid-cols-2">
-									{#each Object.values(BUDGET_PRESETS) as preset (preset.id)}
-										{@const selected = field.input === preset.id}
-										<button
-											type="button"
-											aria-pressed={selected}
-											onclick={() => {
-												field.onInput(preset.id);
-												focusZone = 'room';
-												manualZoom = 'full';
-											}}
-											class={cn(
-												'flex min-h-16 flex-col justify-between gap-1 px-3 py-2 text-left',
-												selected ? 'pixel-btn-blue' : 'pixel-btn'
-											)}
-										>
-											<div class="flex items-baseline justify-between gap-2">
-												<span class="text-xs uppercase">{preset.title}</span>
-												<span class="metric-num shrink-0 text-[11px]">
-													${preset.startingCash}
-													{#if preset.startingDebt > 0}
-														<span class={selected ? 'text-white/90' : 'text-system-red'}>
-															/-${preset.startingDebt}
-														</span>
-													{/if}
-												</span>
-											</div>
-											<span class="apple-caption line-clamp-2 opacity-85">
-												{preset.subtitle}
-											</span>
-										</button>
-									{/each}
-								</div>
-							</UiField.Field>
-						{/snippet}
-					</Field>
 				</UiField.FieldGroup>
 			{:else if step === 2}
 				<div class="flex flex-col gap-5">
 					<!-- Skin & Hair Color Swatches -->
-					<div class="grid gap-4 sm:grid-cols-2">
+					<div class="grid gap-4">
 						<Field of={avatarForm} path={['skinTone']}>
 							{#snippet children(field)}
 								<div class="flex flex-col gap-2">
@@ -597,8 +628,8 @@
 							{#snippet children(field)}
 								<div class="flex flex-col gap-2">
 									<span class="text-xs uppercase text-muted-foreground">Hair Color</span>
-									<div class="flex flex-wrap gap-2">
-										{#each HAIR_SWATCHES as swatch (swatch.id)}
+									<div class="grid grid-cols-6 gap-2 sm:grid-cols-12">
+										{#each HAIR_COLOR_OPTIONS as swatch (swatch.id)}
 											{@const selected = field.input === swatch.id}
 											<button
 												type="button"
@@ -611,7 +642,7 @@
 													manualZoom = 'auto';
 												}}
 												class={cn(
-													'apple-pressable size-10 border-2',
+													'apple-pressable aspect-square w-full min-w-9 border-2',
 													selected ? 'border-primary ring-2 ring-primary' : 'border-border'
 												)}
 												style={`background-color: ${swatch.hex}`}
@@ -628,8 +659,8 @@
 						{#snippet children(field)}
 							<div class="flex flex-col gap-2">
 								<span class="text-xs uppercase text-muted-foreground">Hair Style</span>
-								<div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
-									{#each HAIR_STYLES as style (style.id)}
+								<div class="grid grid-cols-4 gap-2 sm:grid-cols-5">
+									{#each HAIR_STYLE_OPTIONS as style (style.id)}
 										{@const selected = field.input === style.id}
 										<button
 											type="button"
@@ -688,13 +719,13 @@
 						{/snippet}
 					</Field>
 
-					<!-- Visual Grid: Outfit -->
+					<!-- Visual Grid: Top -->
 					<Field of={avatarForm} path={['outfit']}>
 						{#snippet children(field)}
 							<div class="flex flex-col gap-2">
-								<span class="text-xs uppercase text-muted-foreground">Outfit</span>
-								<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-									{#each OUTFITS as o (o.id)}
+								<span class="text-xs uppercase text-muted-foreground">Top</span>
+								<div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+									{#each TOP_OPTIONS as o (o.id)}
 										{@const selected = field.input === o.id}
 										<button
 											type="button"
@@ -702,15 +733,75 @@
 											onclick={() => {
 												field.onInput(o.id);
 												focusZone = 'room';
-												manualZoom = 'auto';
+												manualZoom = 'full';
 											}}
 											class={cn(
 												'flex flex-col items-center gap-1 p-2',
 												selected ? 'pixel-btn-blue' : 'pixel-btn'
 											)}
 										>
-											<PixelOptionThumb kind="outfit" value={o.id} />
-											<span class="text-[11px] uppercase">{o.label}</span>
+											<PixelOptionThumb kind="top" value={o.id} skinTone={liveSkinTone} />
+											<span class="text-[10px] leading-tight uppercase">{o.label}</span>
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/snippet}
+					</Field>
+
+					<!-- Visual Grid: Bottoms -->
+					<Field of={avatarForm} path={['pants']}>
+						{#snippet children(field)}
+							<div class="flex flex-col gap-2">
+								<span class="text-xs uppercase text-muted-foreground">Bottoms</span>
+								<div class="grid grid-cols-4 gap-2">
+									{#each PANTS_OPTIONS as o (o.id)}
+										{@const selected = field.input === o.id}
+										<button
+											type="button"
+											aria-pressed={selected}
+											onclick={() => {
+												field.onInput(o.id);
+												focusZone = 'room';
+												manualZoom = 'full';
+											}}
+											class={cn(
+												'flex flex-col items-center gap-1 p-2',
+												selected ? 'pixel-btn-blue' : 'pixel-btn'
+											)}
+										>
+											<PixelOptionThumb kind="pants" value={o.id} skinTone={liveSkinTone} />
+											<span class="text-[10px] leading-tight uppercase">{o.label}</span>
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/snippet}
+					</Field>
+
+					<!-- Visual Grid: Shoes -->
+					<Field of={avatarForm} path={['shoes']}>
+						{#snippet children(field)}
+							<div class="flex flex-col gap-2">
+								<span class="text-xs uppercase text-muted-foreground">Shoes</span>
+								<div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+									{#each SHOE_OPTIONS as o (o.id)}
+										{@const selected = field.input === o.id}
+										<button
+											type="button"
+											aria-pressed={selected}
+											onclick={() => {
+												field.onInput(o.id);
+												focusZone = 'room';
+												manualZoom = 'full';
+											}}
+											class={cn(
+												'flex flex-col items-center gap-1 p-2',
+												selected ? 'pixel-btn-blue' : 'pixel-btn'
+											)}
+										>
+											<PixelOptionThumb kind="shoes" value={o.id} skinTone={liveSkinTone} />
+											<span class="text-[10px] leading-tight uppercase">{o.label}</span>
 										</button>
 									{/each}
 								</div>
@@ -758,9 +849,14 @@
 					<Field of={avatarForm} path={['primaryGoal']}>
 						{#snippet children(field)}
 							<UiField.Field>
-								<UiField.FieldLabel class="text-xs uppercase text-muted-foreground">
-									Run Objective
-								</UiField.FieldLabel>
+								<div class="flex items-center justify-between gap-2">
+									<UiField.FieldLabel class="text-xs uppercase text-muted-foreground">
+										Your Goal
+									</UiField.FieldLabel>
+									<span class="apple-caption text-muted-foreground">
+										Perk now · graded at the finale
+									</span>
+								</div>
 								<div class="grid gap-2 sm:grid-cols-2">
 									{#each GOALS as goal (goal.id)}
 										{@const selected = field.input === goal.id}
@@ -769,11 +865,12 @@
 											aria-pressed={selected}
 											onclick={() => field.onInput(goal.id)}
 											class={cn(
-												'min-h-11 px-3 py-2.5 text-left text-xs',
+												'flex min-h-14 flex-col gap-0.5 px-3 py-2 text-left text-xs',
 												selected ? 'pixel-btn-blue' : 'pixel-btn'
 											)}
 										>
-											{goal.label}
+											<span class="uppercase">{goal.label}</span>
+											<span class="apple-caption opacity-85">{GOAL_PERKS[goal.id].perk}</span>
 										</button>
 									{/each}
 								</div>
@@ -803,6 +900,59 @@
 							<span>Slots: {activeBudgetMeta.maxSlots}</span>
 							<span>Cap: {activeBudgetMeta.frictionTolerance}m/d</span>
 						</div>
+					</div>
+
+					<!-- Parody Terms: each consent is a real trade-off, off by default -->
+					<fieldset class="pixel-inset flex flex-col text-xs">
+						<legend class="sr-only">Terms of Service</legend>
+						<div class="flex items-center justify-between gap-2 border-b border-border/25 px-3.5 py-2">
+							<span class="uppercase text-foreground">Terms of Service</span>
+							<span class="apple-caption text-muted-foreground">Read them. Nobody does.</span>
+						</div>
+						{#each terms as term (term.id)}
+							<div class="flex items-center justify-between gap-3 px-3.5 py-2.5">
+								<div class="min-w-0">
+									<div class="uppercase text-foreground">{term.title}</div>
+									<p class="apple-caption mt-0.5 text-muted-foreground">{term.effect}</p>
+								</div>
+								<button
+									type="button"
+									aria-pressed={term.on}
+									aria-label={`${term.title}: ${term.on ? 'agreed' : 'declined'}`}
+									onclick={term.toggle}
+									class={cn(
+										'min-h-9 shrink-0 px-3 py-1 text-[10px] uppercase',
+										term.on ? 'pixel-btn-blue' : 'pixel-btn'
+									)}
+								>
+									{term.on ? 'Agree' : 'Decline'}
+								</button>
+							</div>
+						{/each}
+					</fieldset>
+
+					<!-- Optional Hardcore Mode Modifier -->
+					<div class="pixel-inset flex items-center justify-between gap-3 p-3.5 text-xs">
+						<div class="min-w-0">
+							<div class="flex items-center gap-1.5 uppercase text-foreground">
+								<PixelIcon name="fire-solid" class="size-3.5 text-system-red" />
+								Hardcore Challenge Mode
+							</div>
+							<p class="apple-caption mt-0.5 text-muted-foreground">
+								No Pay-in-4 credit safety net · 1.4x higher bills · Stamped on your Life Receipt.
+							</p>
+						</div>
+						<button
+							type="button"
+							aria-pressed={hardcoreMode}
+							onclick={() => (hardcoreMode = !hardcoreMode)}
+							class={cn(
+								'min-h-9 shrink-0 px-3 py-1 text-[10px] uppercase',
+								hardcoreMode ? 'pixel-btn-red' : 'pixel-btn'
+							)}
+						>
+							{hardcoreMode ? 'ON' : 'OFF'}
+						</button>
 					</div>
 				</UiField.FieldGroup>
 			{/if}

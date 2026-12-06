@@ -1,11 +1,15 @@
 import type { BudgetPreset, CompleteOnboardingOutput } from '#lib/schemas/onboarding.js';
 import { getBillSchedule, getUpcomingBills } from './bills';
+import { bodyTraits, evolveBody } from './body';
+import { createInitialChats, triggerDailyChats } from './chats';
 import {
 	BODY_TYPE_META,
 	BUDGET_PRESETS,
 	NOTIFICATION_DECK,
 	NOTIFICATION_MAP,
-	STARTER_ITEMS
+	STARTER_ITEMS,
+	BIO_BACKUP_DAILY_DIVIDEND,
+	GOAL_PERKS
 } from './deck';
 import { getCareerInfo, pickDilemmaForDay, rollMarketNews } from './events';
 import { hashStringToSeed, nextRand } from './rng';
@@ -360,9 +364,11 @@ export function computeDailyLivingSavings(habits: ActiveHabit[]): number {
 
 export function createInitialGameState(
 	ids: { runId: string; playerId: string },
-	input: CompleteOnboardingOutput
+	input: CompleteOnboardingOutput,
+	opts: { dailySeed?: string } = {}
 ): { state: GameState; initialSnapshot: TelemetryPoint } {
 	const bodyMeta = BODY_TYPE_META[input.avatar.bodyType];
+	const goalPerk = GOAL_PERKS[input.avatar.primaryGoal];
 	const budgetMeta = BUDGET_PRESETS[input.avatar.budgetPreset];
 
 	const starterHabits: ActiveHabit[] = input.avatar.starterItems.map((itemId) => {
@@ -403,7 +409,10 @@ export function createInitialGameState(
 	const handle =
 		input.account.mode === 'fruitid' ? input.account.handle : input.account.handle || 'guest_subject';
 
-	const rngSeed = hashStringToSeed(`${ids.runId}:${handle}:${input.avatar.bodyType}`);
+	// Daily Protocol runs share one seed per date so every player faces the same feed & markets
+	const rngSeed = opts.dailySeed
+		? hashStringToSeed(`daily:${opts.dailySeed}`)
+		: hashStringToSeed(`${ids.runId}:${handle}:${input.avatar.bodyType}`);
 
 	const state: GameState = {
 		runId: ids.runId,
@@ -413,10 +422,10 @@ export function createInitialGameState(
 		displayName: input.avatar.displayName,
 		avatar: input.avatar,
 		day: 1,
-		vitality: bodyMeta.startingVitality,
-		energy: bodyMeta.startingEnergy,
-		stress: bodyMeta.startingStress,
-		cash: budgetMeta.startingCash,
+		vitality: Math.min(100, bodyMeta.startingVitality + goalPerk.vitality),
+		energy: Math.min(100, bodyMeta.startingEnergy + goalPerk.energy),
+		stress: Math.max(0, bodyMeta.startingStress + goalPerk.stress),
+		cash: budgetMeta.startingCash + goalPerk.cash,
 		debt: budgetMeta.startingDebt,
 		debtApr: budgetMeta.debtApr,
 		dailyIncome: budgetMeta.dailyIncome,
@@ -435,14 +444,20 @@ export function createInitialGameState(
 		market: createInitialMarketState(rngSeed),
 		weather: 'sunny',
 		relationships: createInitialRelationships(),
-		bioAge: 30.0,
+		bioAge: 30.0 + goalPerk.bioAge,
 		flowStreak: 0,
 		bsImmunity: 0,
 		projectProgress: 0,
 		projectShipped: false,
 		lastDailyRecap: null,
+		clearedActCheckpoints: [],
+		hardcoreMode: false,
+		nudgesConsent: input.account.consentAlgorithmicNudges ?? false,
+		bioBackupConsent: input.account.consentBiologicalBackup ?? false,
+		dailySeed: opts.dailySeed,
 		status: 'active'
 	};
+	state.chatThreads = createInitialChats(state);
 
 	const initialSnapshot: TelemetryPoint = {
 		day: 1,
@@ -459,6 +474,19 @@ export function createInitialGameState(
 	return { state, initialSnapshot };
 }
 
+/** Why an advertiser targeted this player, or null if the card's audience rule doesn't match */
+export function adTargetReason(
+	card: NotificationCard,
+	avatar: Pick<GameState['avatar'], 'sex' | 'heightCm' | 'bodyFat'>
+): string | null {
+	const rule = card.audience;
+	if (!rule) return null;
+	if (rule.sex && avatar.sex !== rule.sex) return null;
+	if (rule.maxHeightCm !== undefined && (avatar.heightCm ?? 175) > rule.maxHeightCm) return null;
+	if (rule.minBodyFat !== undefined && (avatar.bodyFat ?? 35) < rule.minBodyFat) return null;
+	return rule.reason;
+}
+
 /**
  * Deterministic weighted notification feed based on body composition, cash/debt strain, and stress.
  */
@@ -468,12 +496,14 @@ export function getFeedNotifications(state: GameState, count = 4): NotificationC
 		state.dismissedIds.filter((d) => d.untilDay > state.day).map((d) => d.id)
 	);
 
-	let candidates = NOTIFICATION_DECK.filter(
-		(card) => !activeIds.has(card.id) && !cooldownIds.has(card.id)
+	// Escalation cards only target players already hooked on their base grift
+	const offerable = NOTIFICATION_DECK.filter(
+		(card) => !activeIds.has(card.id) && (!card.requiresHabit || activeIds.has(card.requiresHabit))
 	);
+	let candidates = offerable.filter((card) => !cooldownIds.has(card.id));
 
 	if (candidates.length < count) {
-		candidates = NOTIFICATION_DECK.filter((card) => !activeIds.has(card.id));
+		candidates = offerable;
 	}
 
 	const upcomingBills = getUpcomingBills(state);
@@ -483,6 +513,8 @@ export function getFeedNotifications(state: GameState, count = 4): NotificationC
 
 	const weighted = candidates.map((card) => {
 		let weight = card.bodyWeights[state.avatar.bodyType] ?? 1;
+		// Demographic targeting: the advertiser paid to find you specifically
+		if (adTargetReason(card, state.avatar)) weight *= 2.6;
 		if (state.cash < 150 && card.lowCashBoost) {
 			weight *= card.lowCashBoost;
 		}
@@ -495,6 +527,12 @@ export function getFeedNotifications(state: GameState, count = 4): NotificationC
 			if (state.energy < 40) weight *= 1.9;
 			if (billUrgent && card.payLaterEligible) weight *= 1.8;
 			if (isLateNight) weight *= 1.65;
+			// You consented to "algorithmic nudges" on Day 1. The algorithm remembers.
+			if (state.nudgesConsent) weight *= 1.5;
+			// You sold your sleep data. Advertisers know exactly when you're too tired to say no.
+			if (state.bioBackupConsent && state.energy < 40) weight *= 1.6;
+			// Escalations are the algorithm's favourite: it knows you already bought in
+			if (card.requiresHabit) weight *= 2.2;
 		}
 		// High BS Immunity surfaces rare high-ROI free fundamentals
 		if (card.category === 'fundamental' && bsImmunity >= 60) {
@@ -536,7 +574,11 @@ export function getFeedNotifications(state: GameState, count = 4): NotificationC
 		pool.splice(chosenIdx, 1);
 	}
 
-	return picked;
+	// Disclose the targeting on the card itself ("Why you see this")
+	return picked.map((card) => {
+		const targetedReason = adTargetReason(card, state.avatar);
+		return targetedReason ? { ...card, targetedReason } : card;
+	});
 }
 
 export function applyDecision(
@@ -600,7 +642,8 @@ export function applyDecision(
 
 	const cost = card.upfrontCost;
 	const usePayLater =
-		action === 'adopt_paylater' || (cost > 0 && next.cash < cost && card.payLaterEligible);
+		!prev.hardcoreMode &&
+		(action === 'adopt_paylater' || (cost > 0 && next.cash < cost && card.payLaterEligible));
 
 	if (cost > 0) {
 		if (usePayLater) {
@@ -665,7 +708,11 @@ export function applyDecision(
 	}
 
 	const payTag = usePayLater ? ' via PayLater365' : cost > 0 ? ` ($${cost})` : '';
-	const note = `Adopted "${card.title}"${payTag}.`;
+	// A close Mom notices the installment plan (flavor only, no stat change)
+	const momBond = prev.relationships?.mom.bond ?? 0;
+	const momNote =
+		usePayLater && momBond >= 70 ? ' Mom texted: "Sweetie, that\'s a loan with a pastel logo."' : '';
+	const note = `Adopted "${card.title}"${payTag}.${momNote}`;
 	return {
 		state: next,
 		note,
@@ -778,6 +825,7 @@ export function useRoomObject(
 	let note: string;
 	let reaction: string;
 	const upgrades = new Set(prev.roomUpgrades ?? []);
+	const body = bodyTraits(prev.avatar, prev.roomUpgrades ?? []);
 
 	if (objectId === 'pet') {
 		next.stress = round1(clamp(prev.stress - 8 * scale, 0, 100));
@@ -827,14 +875,17 @@ export function useRoomObject(
 			posterEngBonus +
 			(upgrades.has('upg-mattress-topper') ? 6 : 0) +
 			(upgrades.has('upg-bedframe') ? 5 : 0) +
-			(upgrades.has('upg-floor-lamp') ? 2 : 0);
+			(upgrades.has('upg-floor-lamp') ? 2 : 0) +
+			(upgrades.has('upg-blackout-curtains') ? 3 : 0) +
+			body.bedEnergyBonus;
 		const str =
 			baseStr +
 			posterStrBonus +
 			weatherStrBonus +
 			(upgrades.has('upg-mattress-topper') ? 3 : 0) +
 			(upgrades.has('upg-bedframe') ? 2 : 0) +
-			(upgrades.has('upg-floor-lamp') ? 2 : 0);
+			(upgrades.has('upg-floor-lamp') ? 2 : 0) +
+			(upgrades.has('upg-blackout-curtains') ? 2 : 0);
 		const timeWindow = getTimeWindowBuff(prev.hourOfDay ?? 8);
 		const earlyBedBonus = timeWindow.id === 'evening' ? 0.25 : 0.1;
 		next.energy = round1(clamp(prev.energy + eng * scale, 0, 100));
@@ -846,7 +897,7 @@ export function useRoomObject(
 			preset === 'broke-intern'
 				? '“No bedframe, no debt. Floor mattress stays undefeated.”'
 				: preset === 'credit-curious'
-					? '“Slept on a $2,400 recovery mattress. Still woke up checking Slack.”'
+					? '“Slept on a $2,400 recovery mattress. Still woke up checking Pingly.”'
 					: preset === 'night-shift'
 						? '“Blackout curtains shut at 2 PM. Pure circadian defiance.”'
 						: preset === 'suburban-parent'
@@ -885,7 +936,7 @@ export function useRoomObject(
 						? 11
 						: 10) + (upgrades.has('upg-air-fryer') ? 3 : 0);
 		const vitGain = (mealCost > 0 ? vitBase : 4) * scale;
-		const engGain = (mealCost > 0 ? engBase : 6) * scale;
+		const engGain = (mealCost > 0 ? engBase : 6) * scale * body.mealEnergyMult;
 		next.cash = round2(Math.max(0, prev.cash - mealCost));
 		next.vitality = round1(clamp(prev.vitality + vitGain, 0, 100));
 		next.energy = round1(clamp(prev.energy + engGain, 0, 100));
@@ -916,12 +967,15 @@ export function useRoomObject(
 		next.vitality = round1(
 			clamp(prev.vitality + (vit * morningMult + sunnyVitBonus + flowVit) * scale, 0, 100)
 		);
-		next.stress = round1(clamp(prev.stress - (str + flowStr) * scale, 0, 100));
-		next.energy = round1(clamp(prev.energy - eng * scale, 0, 100));
+		next.stress = round1(
+			clamp(prev.stress - (str + flowStr) * scale * body.workoutStressMult, 0, 100)
+		);
+		next.energy = round1(clamp(prev.energy - eng * scale * body.workoutEnergyMult, 0, 100));
+		next.avatar = evolveBody(prev.avatar, 'workout', scale);
 		next.bioAge = round1(
 			clamp((prev.bioAge ?? 30) - (0.2 + (timeWindow.id === 'morning' ? 0.15 : 0)) * scale, 18, 65)
 		);
-		note = `Used ${meta.name}: ${meta.actionLabel}${timeWindow.id === 'morning' ? ' (AM SUN 1.5x)' : ''}${perfectBonus ? ' (FLOW!)' : ''}.`;
+		note = `Used ${meta.name}: ${meta.actionLabel}${timeWindow.id === 'morning' ? ' (AM SUN 1.5x)' : ''}${perfectBonus ? ' (FLOW!)' : ''} · Muscle ${next.avatar.muscle?.toFixed(1)}.`;
 		reaction =
 			preset === 'broke-intern'
 				? '“40 push-ups on a floor towel. Gym membership successfully dodged.”'
@@ -951,10 +1005,18 @@ export function useRoomObject(
 		const posterPayMult = preset === 'broke-intern' ? 1.15 : 1;
 		const skillMult = perfectBonus ? 1.35 : 1;
 		const earned = round2(
-			payBase * posterPayMult * career.payMultiplier * skillMult * focusWindowMult * flowMult * scale
+			payBase *
+				posterPayMult *
+				career.payMultiplier *
+				skillMult *
+				focusWindowMult *
+				flowMult *
+				scale *
+				body.gigPayMult
 		);
 		const lampRelief = (upgrades.has('upg-floor-lamp') ? 2 : 0) + (perfectBonus ? 3 : 0);
-		const xpGain = Math.round((perfectBonus ? 22 : 15) * flowMult);
+		const xpGain =
+			Math.round((perfectBonus ? 22 : 15) * flowMult) + (upgrades.has('upg-neon-sign') ? 5 : 0);
 		const projGain = perfectBonus ? 18 : 12;
 		const nextProj = Math.min(100, (prev.projectProgress ?? 0) + projGain);
 		const justShipped = !prev.projectShipped && nextProj >= 100;
@@ -1016,7 +1078,7 @@ export function purchaseShopItem(
 		};
 	}
 
-	const payLater = usePayLater && Boolean(item.payLaterEligible);
+	const payLater = !prev.hardcoreMode && usePayLater && Boolean(item.payLaterEligible);
 	if (!payLater && prev.cash < totalCost) {
 		return {
 			state: prev,
@@ -1049,6 +1111,11 @@ export function purchaseShopItem(
 		const ageShift =
 			item.id === 'del-ramen-crate' || item.id === 'del-double-espresso' ? 0.35 : -0.2;
 		next.bioAge = round1(clamp((prev.bioAge ?? 30) + ageShift, 18, 65));
+		if (item.id === 'del-ramen-crate' || item.id === 'del-double-espresso') {
+			next.avatar = evolveBody(next.avatar, 'junk-food');
+		} else if (item.id === 'del-salad-dash' || item.id === 'del-grocery-oats') {
+			next.avatar = evolveBody(next.avatar, 'clean-food');
+		}
 	} else if (item.category === 'gear') {
 		next.activeHabits.push({
 			id: item.id,
@@ -1153,8 +1220,21 @@ export function fastForward(
 	const startDebt = state.debt;
 	const startPortfolio = computePortfolioSummary(initialMarket).totalValue;
 
+	const reveals: string[] = [];
+
 	for (let step = 1; step <= days; step++) {
 		state.day += 1;
+
+		// Delayed consequences: name the moment a grift's hype ends or a fundamental starts compounding
+		for (const habit of state.activeHabits) {
+			if (habit.isStarter) continue;
+			const age = state.day - habit.dayAdopted;
+			if (habit.category === 'grift' && age === 6) {
+				reveals.push(`"${habit.title}" hype wore off. It is now quietly costing you.`);
+			} else if (habit.category === 'fundamental' && age === 14) {
+				reveals.push(`"${habit.title}" is compounding. Boring is winning.`);
+			}
+		}
 
 		// Deterministic daily micro-variance (+/- 0.35)
 		const r = nextRand(state.rngSeed);
@@ -1193,14 +1273,20 @@ export function fastForward(
 		state.totalSpentOnGrifts = round2(state.totalSpentOnGrifts + griftDailyCost);
 
 		const passiveProjectPay = state.projectShipped ? storyMeta.projectPassivePay : 0;
+		const dataDividend = state.bioBackupConsent ? BIO_BACKUP_DAILY_DIVIDEND : 0;
 		const netDailyCash =
-			state.dailyIncome + passiveProjectPay - effectiveLivingCost - recurringHabitCost;
+			state.dailyIncome +
+			passiveProjectPay +
+			dataDividend -
+			effectiveLivingCost -
+			recurringHabitCost;
 		let billsToday = 0;
+		const hcMult = state.hardcoreMode ? 1.4 : 1;
 		if (state.day % billSchedule.utilityIntervalDays === 0) {
-			billsToday += billSchedule.utilityAmount;
+			billsToday += Math.round(billSchedule.utilityAmount * hcMult);
 		}
 		if (state.day % billSchedule.rentIntervalDays === 0) {
-			billsToday += billSchedule.rentAmount;
+			billsToday += Math.round(billSchedule.rentAmount * hcMult);
 		}
 		if (billsToday > 0) {
 			billsPaidDelta = round2(billsPaidDelta + billsToday);
@@ -1314,6 +1400,7 @@ export function fastForward(
 			if (state.avatar.budgetPreset === 'mid-burnout') strDelta *= 0.85;
 			if (upgrades.has('upg-poster-sleep')) strDelta *= 0.85;
 			if (upgrades.has('upg-cozy-rug')) strDelta *= 0.92;
+			if (upgrades.has('upg-monstera')) strDelta *= 0.92;
 		}
 		if (upgrades.has('upg-room-cat')) {
 			strDelta -= 0.45;
@@ -1372,6 +1459,14 @@ export function fastForward(
 		}
 	}
 
+	// Trigger contextual Rival / Friend branching iMessages & Act Checkpoints
+	const withChats = triggerDailyChats(state);
+	state.cash = withChats.cash;
+	state.stress = withChats.stress;
+	state.bsImmunity = withChats.bsImmunity;
+	state.chatThreads = withChats.chatThreads;
+	state.clearedActCheckpoints = withChats.clearedActCheckpoints;
+
 	// Build snappy End-of-Day Recap + Tomorrow Teaser hook for 1-day rollovers
 	if (days === 1) {
 		const nextAct = getCurrentStoryAct(state);
@@ -1403,7 +1498,8 @@ export function fastForward(
 			actNumber: nextAct.num,
 			actTitle: nextAct.title,
 			projectProgress: state.projectProgress ?? 0,
-			projectShipped: Boolean(state.projectShipped)
+			projectShipped: Boolean(state.projectShipped),
+			reveals
 		};
 		state.lastDailyRecap = recap;
 	} else {

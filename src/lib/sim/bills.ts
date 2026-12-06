@@ -1,5 +1,6 @@
 import type { PixelIconName } from '#lib/pixel-icons.js';
 import type { BudgetPreset } from '#lib/schemas/onboarding.js';
+import { bodyTraits } from './body';
 import { getCareerInfo } from './events';
 import { getScenarioStory, getTimeWindowBuff } from './stories';
 import type { GameState, WorkGigId } from './types';
@@ -143,7 +144,17 @@ export function getUpcomingBills(state: GameState): {
 	utilityInDays: number;
 	rentInDays: number;
 } {
-	const schedule = getBillSchedule(state.avatar.budgetPreset);
+	const base = getBillSchedule(state.avatar.budgetPreset);
+	const mult = state.hardcoreMode ? 1.4 : 1;
+	const schedule: ScenarioBillSchedule =
+		mult === 1
+			? base
+			: {
+					...base,
+					utilityAmount: Math.round(base.utilityAmount * mult),
+					rentAmount: Math.round(base.rentAmount * mult),
+					hourlyMeterDrain: Math.round(base.hourlyMeterDrain * mult * 100) / 100
+				};
 	const uRem = schedule.utilityIntervalDays - (state.day % schedule.utilityIntervalDays);
 	const rRem = schedule.rentIntervalDays - (state.day % schedule.rentIntervalDays);
 	return {
@@ -211,7 +222,10 @@ export function performWorkGig(
 	const timeWindow = getTimeWindowBuff(prev.hourOfDay ?? 8);
 	const focusWindowMult = timeWindow.id === 'focus' ? 1.25 : 1;
 	const flowMult = (prev.flowStreak ?? 0) >= 2 ? 1.35 : 1;
-	const earned = round2(gig.pay * payBonus * career.payMultiplier * skillMult * focusWindowMult * flowMult);
+	const heightPremium = bodyTraits(prev.avatar).gigPayMult;
+	const earned = round2(
+		gig.pay * payBonus * career.payMultiplier * skillMult * focusWindowMult * flowMult * heightPremium
+	);
 	const xpGain = Math.round(
 		((gigId === 'delivery-shift' ? 22 : gigId === 'client-sprint' ? 18 : 12) + (perfectBonus ? 8 : 0)) *
 			flowMult
@@ -256,6 +270,36 @@ export function performWorkGig(
  * Drains Energy, gently shifts Health & Stress based on current condition, and ticks down
  * small ongoing utility/living meter costs so the player actively fulfills needs & earns cash.
  */
+type NeedLevels = Pick<GameState, 'energy' | 'stress' | 'vitality' | 'cash'>;
+
+/** Tells the player what to do the moment a need crosses into the danger zone (null otherwise). */
+export function needWarning(prev: NeedLevels, next: NeedLevels): string | null {
+	if (next.energy < 28 && prev.energy >= 28) {
+		return '“Running on fumes… click the Bed to recharge.”';
+	}
+	if (next.stress > 72 && prev.stress <= 72) {
+		return '“Stress is spiking. Stretch on the Mat or tap the Wall Poster.”';
+	}
+	if (next.vitality < 42 && prev.vitality >= 42) {
+		return '“Feeling run-down. Click the Kitchen for real food.”';
+	}
+	if (next.cash < 25 && prev.cash >= 25) {
+		return '“Cash is getting tight. Work the Desk or check Phone → Work.”';
+	}
+	return null;
+}
+
+/**
+ * Turn-based time: the clock only moves when an action spends hours. Applies the same hourly
+ * needs drain (energy, stress, health, living-cost meter) for exactly the hours spent.
+ */
+export function applyHoursSpent(before: GameState, after: GameState): GameState {
+	const hours = (after.hourOfDay ?? 8) - (before.hourOfDay ?? 8);
+	if (hours <= 0) return after;
+	const tick = applyRealtimeNeedTick({ ...after, hourOfDay: before.hourOfDay }, hours);
+	return { ...tick.state, hourOfDay: after.hourOfDay };
+}
+
 export function applyRealtimeNeedTick(
 	prev: GameState,
 	hoursDelta: number
@@ -272,7 +316,9 @@ export function applyRealtimeNeedTick(
 	const isOverloaded = prev.routineMinutes > prev.frictionTolerance;
 
 	// Energy drains steadily while awake (faster late at night or when routine is overloaded)
-	const energyDrainPerHr = (isLateNight ? 2.6 : 1.55) + (isOverloaded ? 0.55 : 0);
+	const body = bodyTraits(prev.avatar, prev.roomUpgrades ?? []);
+	const energyDrainPerHr =
+		((isLateNight ? 2.6 : 1.55) + (isOverloaded ? 0.55 : 0)) * body.energyDrainMult;
 	const nextEnergy = round1(clamp(prev.energy - energyDrainPerHr * hoursDelta, 0, 100));
 
 	// Stress creeps up gradually while awake, faster when exhausted or carrying debt
@@ -282,6 +328,8 @@ export function applyRealtimeNeedTick(
 	if (isOverloaded) stressGainPerHr += 0.5;
 	if (prev.avatar.budgetPreset === 'mid-burnout') stressGainPerHr *= 0.85;
 	if ((prev.roomUpgrades ?? []).includes('upg-poster-sleep')) stressGainPerHr *= 0.85;
+	if ((prev.roomUpgrades ?? []).includes('upg-monstera')) stressGainPerHr *= 0.92;
+	stressGainPerHr *= body.stressGainMult;
 	const nextStress = round1(clamp(prev.stress + stressGainPerHr * hoursDelta, 0, 100));
 
 	// Health drifts slightly down over the day (faster if running on fumes or high stress)
@@ -294,16 +342,12 @@ export function applyRealtimeNeedTick(
 	const meterCost = round2(schedule.hourlyMeterDrain * hoursDelta);
 	const nextCash = round2(Math.max(0, prev.cash - meterCost));
 
-	let lowNeedThought: string | null = null;
-	if (nextEnergy < 28 && prev.energy >= 28) {
-		lowNeedThought = '“Running on fumes… click the Bed to recharge.”';
-	} else if (nextStress > 72 && prev.stress <= 72) {
-		lowNeedThought = '“Stress is spiking. Stretch on the Mat or tap the Wall Poster.”';
-	} else if (nextVitality < 42 && prev.vitality >= 42) {
-		lowNeedThought = '“Feeling run-down. Click the Kitchen for real food.”';
-	} else if (nextCash < 25 && prev.cash >= 25) {
-		lowNeedThought = '“Cash is getting tight. Work the Desk or check Phone → Work.”';
-	}
+	const lowNeedThought = needWarning(prev, {
+		energy: nextEnergy,
+		stress: nextStress,
+		vitality: nextVitality,
+		cash: nextCash
+	});
 
 	return {
 		state: {

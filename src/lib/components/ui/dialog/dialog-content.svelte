@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { Dialog as DialogPrimitive } from "bits-ui";
 	import PixelIcon from "#lib/components/PixelIcon.svelte";
-	import { Button } from "#lib/components/ui/button/index.js";
 	import { cn, type WithoutChildrenOrChild } from "#lib/utils.js";
 	import DialogOverlay from "./dialog-overlay.svelte";
 	import DialogPortal from "./dialog-portal.svelte";
@@ -28,7 +27,7 @@
 		bind:ref
 		data-slot="dialog-content"
 		class={cn(
-			"bg-popover text-popover-foreground border-border data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 grid max-w-[calc(100%_-_2rem)] gap-5 rounded-none border p-6 text-sm shadow-none duration-150 sm:max-w-lg fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 outline-none",
+			"bg-popover text-popover-foreground border-border data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 grid max-h-[88dvh] max-w-[calc(100%_-_2rem)] gap-4 overflow-y-auto rounded-none border p-5 text-sm shadow-none duration-150 sm:max-w-lg fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 outline-none",
 			className
 		)}
 		{...restProps}
@@ -37,10 +36,14 @@
 		{#if showCloseButton}
 			<DialogPrimitive.Close data-slot="dialog-close">
 				{#snippet child({ props })}
-					<Button variant="ghost" class="absolute top-4 right-4" size="icon-sm" {...props}>
-						<PixelIcon name="close" class="size-4" />
+					<button
+						type="button"
+						class="pixel-btn absolute top-5 right-5 flex size-8 items-center justify-center"
+						{...props}
+					>
+						<PixelIcon name="close" class="size-3.5" />
 						<span class="sr-only">Close</span>
-					</Button>
+					</button>
 				{/snippet}
 			</DialogPrimitive.Close>
 		{/if}

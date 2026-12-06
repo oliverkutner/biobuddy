@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import type * as v from 'valibot';
 	import AppleTopNav from '#lib/components/AppleTopNav.svelte';
 	import AvatarBuilder from '#lib/components/AvatarBuilder.svelte';
@@ -17,30 +17,27 @@
 	} from '#lib/local-store.js';
 	import type {
 		AccountPayloadSchema,
-		AvatarBuilderOutput
+		AvatarBuilderOutput,
+		BudgetPreset
 	} from '#lib/schemas/onboarding.js';
-	import type { SaveSlotSummary } from '#lib/sim/types.js';
-	import type { PageProps } from './$types';
+	import { dailyPresetFor, localDateKey } from '#lib/sim/daily.js';
+	import type { RunOptions, SaveSlotSummary } from '#lib/sim/types.js';
 
 	type AccountPayload = v.InferOutput<typeof AccountPayloadSchema>;
 
-	let { data }: PageProps = $props();
-
-	let activeRun = $state<StoredRunData | null>(untrack(() => data.activeRun));
-	let storageMode = $state<'local' | 'cloud'>(untrack(() => (data.activeRun ? 'cloud' : 'local')));
+	let activeRun = $state<StoredRunData | null>(null);
 	let activeSlot = $state<1 | 2 | 3>(1);
 	let savedSlots = $state<SaveSlotSummary[]>([]);
 
 	let pendingAccount = $state<AccountPayload | null>(null);
+	let pendingPreset = $state<BudgetPreset>('broke-intern');
 	let isSubmittingOnboarding = $state(false);
 	let onboardingError = $state<string | null>(null);
 
-	const populatedOtherSlots = $derived(
-		savedSlots.filter((s) => !s.empty && s.slot !== activeSlot)
-	);
+	const populatedOtherSlots = $derived(savedSlots.filter((s) => !s.empty && s.slot !== activeSlot));
 
 	const stageLabel = $derived(
-		pendingAccount ? `Slot ${activeSlot} · Character Setup` : `Slot ${activeSlot} · FruitID`
+		pendingAccount ? `Slot ${activeSlot} · Character` : `Slot ${activeSlot} · New Game`
 	);
 
 	onMount(() => {
@@ -50,7 +47,6 @@
 			const saved = loadLocalRun();
 			if (saved) {
 				activeRun = saved;
-				storageMode = 'local';
 			}
 		}
 	});
@@ -62,48 +58,82 @@
 		const loaded = loadLocalSlot(slot);
 		if (loaded) {
 			activeRun = loaded;
-			storageMode = 'local';
 			pendingAccount = null;
 			onboardingError = null;
 		} else {
 			activeRun = null;
-			storageMode = 'local';
 			pendingAccount = null;
 			onboardingError = null;
 		}
 	}
 
-	function handleFinishAvatar(avatar: AvatarBuilderOutput) {
+	function handleDailyPlay() {
+		const dateKey = localDateKey();
+		handleInstantPlay(dailyPresetFor(dateKey), dateKey);
+	}
+
+	function handleInstantPlay(preset: BudgetPreset, dailySeed?: string) {
+		const guestSuffix = Math.floor(100 + Math.random() * 899);
+		const account: AccountPayload = {
+			mode: 'guest',
+			handle: `player_${guestSuffix}`,
+			consentBiologicalBackup: false,
+			consentAlgorithmicNudges: false
+		};
+		const avatar: AvatarBuilderOutput = {
+			displayName: 'Alex',
+			bodyType: 'average',
+			sex: 'unspecified',
+			heightCm: 175,
+			muscle: 48,
+			bodyFat: 30,
+			skinTone: 'warm',
+			hairStyle: 'messy',
+			hairColor: 'espresso',
+			expression: 'optimistic',
+			pants: 'joggers',
+			shoes: 'sneakers',
+			outfit:
+				preset === 'credit-curious' ? 'techvest' : preset === 'mid-burnout' ? 'linen' : 'hoodie',
+			budgetPreset: preset,
+			starterItems: ['water-bottle', 'notebook'],
+			primaryGoal: 'sanity'
+		};
+		const result = createLocalRun(account, avatar, false, dailySeed);
+		if (result.ok) {
+			activeRun = result.data;
+			pendingAccount = null;
+			onboardingError = null;
+		}
+	}
+
+	function handleFinishAvatar(avatar: AvatarBuilderOutput, options: RunOptions) {
 		if (!pendingAccount) return;
 		isSubmittingOnboarding = true;
 		onboardingError = null;
 
 		try {
-			// Avatar creation & simulation run locally in the browser — zero Cloudflare quota used
-			const result = createLocalRun(pendingAccount, avatar);
+			// Consents are signed on the builder's last step ("Goal & Terms")
+			const account: AccountPayload = {
+				...pendingAccount,
+				consentAlgorithmicNudges: options.consentAlgorithmicNudges,
+				consentBiologicalBackup: options.consentBiologicalBackup
+			};
+			const result = createLocalRun(account, avatar, options.hardcoreMode);
 			if (!result.ok) {
 				onboardingError = result.error;
 				return;
 			}
 			activeRun = result.data;
-			storageMode = 'local';
 			pendingAccount = null;
 		} finally {
 			isSubmittingOnboarding = false;
 		}
 	}
 
-	async function handleResetRun() {
+	function handleResetRun() {
 		clearLocalRun();
-		if (storageMode === 'cloud') {
-			await fetch('/api/run/reset', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: '{}'
-			});
-		}
 		activeRun = null;
-		storageMode = 'local';
 		pendingAccount = null;
 		onboardingError = null;
 		savedSlots = listSaveSlots();
@@ -118,7 +148,6 @@
 			initialSnapshots={activeRun.snapshots}
 			initialAudits={activeRun.audits}
 			initialFeed={activeRun.feed}
-			{storageMode}
 			{activeSlot}
 			onSwitchSlot={handleSwitchSlot}
 			onResetRun={handleResetRun}
@@ -129,7 +158,7 @@
 		<AppleTopNav {stageLabel} />
 		{#if populatedOtherSlots.length > 0}
 			<div class="mx-auto flex max-w-2xl flex-wrap items-center justify-center gap-2 px-4 pt-3">
-				<span class="text-[10px] uppercase text-muted-foreground">Resume Saved Run:</span>
+				<span class="text-[10px] text-muted-foreground uppercase">Resume Saved Run:</span>
 				{#each populatedOtherSlots as s (s.slot)}
 					<button
 						type="button"
@@ -145,6 +174,7 @@
 			{#if pendingAccount}
 				<AvatarBuilder
 					accountHandle={pendingAccount.handle ?? 'guest_subject'}
+					initialPreset={pendingPreset}
 					isSubmitting={isSubmittingOnboarding}
 					serverError={onboardingError}
 					onBackToAccount={() => {
@@ -155,9 +185,12 @@
 				/>
 			{:else}
 				<FruitIdOnboarding
-					onComplete={(account: AccountPayload) => {
+					onComplete={(account: AccountPayload, preset?: BudgetPreset) => {
+						if (preset) pendingPreset = preset;
 						pendingAccount = account;
 					}}
+					onInstantPlay={handleInstantPlay}
+					onDailyPlay={handleDailyPlay}
 				/>
 			{/if}
 		</main>

@@ -12,11 +12,20 @@
 		canAffordCash: boolean;
 		busyAction: string | null;
 		bsImmunity?: number;
+		hardcoreMode?: boolean;
 		onDecide: (cardId: string, action: 'adopt' | 'adopt_paylater' | 'dismiss') => void;
 		onInspect?: (card: NotificationCard) => void;
 	}
 
-	let { card, canAffordCash, busyAction, bsImmunity = 0, onDecide, onInspect }: Props = $props();
+	let {
+		card,
+		canAffordCash,
+		busyAction,
+		bsImmunity = 0,
+		hardcoreMode = false,
+		onDecide,
+		onInspect
+	}: Props = $props();
 
 	const showBsXray = $derived(bsImmunity >= 40 && card.category === 'grift');
 
@@ -183,8 +192,14 @@
 					<span class="truncate text-xs text-foreground">{card.handle}</span>
 					<span class="shrink-0 text-[10px] text-muted-foreground">{card.timestampLabel}</span>
 				</div>
-				<h3 class="line-clamp-2 text-xs leading-snug text-foreground">{card.title}</h3>
-				<p class="apple-caption line-clamp-2 leading-snug text-muted-foreground">{card.body}</p>
+				<h3 class="line-clamp-1 text-xs leading-snug text-foreground">{card.title}</h3>
+				<p class="apple-caption line-clamp-1 leading-snug text-muted-foreground">{card.body}</p>
+				{#if card.targetedReason}
+					<p class="text-[10px] leading-snug text-system-red">
+						<span class="uppercase">Why you see this:</span>
+						{card.targetedReason}
+					</p>
+				{/if}
 				{#if onInspect}
 					<button
 						type="button"
@@ -221,13 +236,13 @@
 					Skip
 				</button>
 
-				{#if card.payLaterEligible && card.upfrontCost > 0}
+				{#if card.payLaterEligible && card.upfrontCost > 0 && !hardcoreMode}
 					<button
 						type="button"
 						title="Split into 4 installments via PayLater365 (high interest if unpaid)"
 						disabled={busyAction !== null}
 						onclick={() => onDecide(card.id, 'adopt_paylater')}
-						class="pixel-btn-klarna metric-num flex items-center gap-1 px-2 py-0.5 text-[10px] uppercase disabled:opacity-45"
+						class="pixel-btn-paylater metric-num flex items-center gap-1 px-2 py-0.5 text-[10px] uppercase disabled:opacity-45"
 					>
 						{#if busyAction === `${card.id}:adopt_paylater`}
 							<Spinner class="size-3" />

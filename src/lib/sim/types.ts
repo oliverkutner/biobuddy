@@ -59,12 +59,26 @@ export interface NotificationCard {
 	visualTag?: VisualGearTag;
 	/** Relative feed weights per body composition */
 	bodyWeights: Record<BodyType, number>;
+	/** Advertiser targeting: matching players see this ad far more, with the reason disclosed */
+	audience?: {
+		sex?: 'female' | 'male';
+		maxHeightCm?: number;
+		minBodyFat?: number;
+		/** Shown on the card as "Why you see this" */
+		reason: string;
+	};
+	/** Set by the feed when the audience rule matched this player */
+	targetedReason?: string;
 	/** Optional trigger bias when cash is low or stress is high */
 	lowCashBoost?: number;
 	highStressBoost?: number;
 	/** Label on the Adopt & Dismiss buttons */
 	adoptLabel: string;
 	dismissLabel: string;
+	/** Escalation card: only offered while this habit id is active (grifts upsell their own victims) */
+	requiresHabit?: string;
+	/** Category the card pretends to be in its corner tag (BS X-Ray at 40%+ still exposes grifts) */
+	looksLike?: CardCategory;
 }
 
 export interface ActiveHabit {
@@ -125,9 +139,24 @@ export type RoomObjectId =
 	| 'pet'
 	| 'mirror';
 
-export type PhoneAppTab = 'work' | 'shop' | 'invest' | 'stats' | 'log';
+export type PhoneAppTab =
+	| 'home'
+	| 'messages'
+	| 'work'
+	| 'shop'
+	| 'invest'
+	| 'health'
+	| 'goals'
+	| 'trophies'
+	| 'friends'
+	| 'log'
+	| 'saves';
 
 export type WorkGigId = 'micro-task' | 'client-sprint' | 'delivery-shift' | 'sell-clutter';
+
+/** Satirical choice axes: Hustle vs Rest, Hype vs Skeptic, Leverage vs Cash */
+export type PathTag = 'hustle' | 'rest' | 'hype' | 'skeptic' | 'leverage' | 'cash';
+export type ChoicePath = Record<PathTag, number>;
 
 export interface DilemmaOption {
 	id: string;
@@ -140,6 +169,8 @@ export interface DilemmaOption {
 	stressDelta?: number;
 	xpDelta?: number;
 	reaction: string;
+	/** Which way this choice pushes your path */
+	path?: PathTag[];
 }
 
 export interface LifeEventDilemma {
@@ -230,6 +261,8 @@ export interface GameState {
 	gigsDoneToday?: number;
 	skillXp?: number;
 	roomUpgrades?: string[];
+	/** Free cosmetic decor picked in the Decorate dialog */
+	roomStyle?: RoomStyle;
 	market?: MarketState;
 	activeDilemma?: LifeEventDilemma | null;
 	seenDilemmaIds?: string[];
@@ -242,8 +275,67 @@ export interface GameState {
 	projectProgress?: number;
 	projectShipped?: boolean;
 	lastDailyRecap?: DailyRecap | null;
+	chatThreads?: ChatThread[];
+	clearedActCheckpoints?: number[];
+	hardcoreMode?: boolean;
+	/** Player ticked 'BrainTok Diagnostics' at signup: the ad algorithm pushes grifts harder */
+	nudgesConsent?: boolean;
+	/** Sold your sleep data: small daily dividend, grifts hunt you harder when tired */
+	bioBackupConsent?: boolean;
+	/** Counts of each choice-path tag, quoted back in the finale */
+	path?: ChoicePath;
+	/** Set for Daily Protocol runs: ISO date whose shared seed every player gets */
+	dailySeed?: string;
 	storyIntroSeen?: boolean;
 	status: RunStatus;
+}
+
+export type ChatSenderId = 'rival' | 'maya' | 'kyle' | 'mom';
+
+export interface ChatReplyOption {
+	id: string;
+	label: string;
+	effectHint: string;
+	followUp: string;
+	cashDelta?: number;
+	healthDelta?: number;
+	energyDelta?: number;
+	stressDelta?: number;
+	projectDelta?: number;
+	immunityDelta?: number;
+	bondDelta?: number;
+	path?: PathTag[];
+}
+
+export interface ChatBubble {
+	id: string;
+	from: 'npc' | 'player';
+	text: string;
+	day: number;
+}
+
+export interface ChatThread {
+	id: ChatSenderId;
+	name: string;
+	handle: string;
+	role: string;
+	platform: PlatformSource;
+	unread: boolean;
+	messages: ChatBubble[];
+	pendingReplies?: ChatReplyOption[];
+}
+
+export interface EndingArchetype {
+	id:
+		| 'immortal-monk'
+		| 'bootstrapped-legend'
+		| 'degen-survivor'
+		| 'installment-royalty'
+		| 'algorithm-favorite'
+		| 'grindset-casualty'
+		| 'quietly-thriving';
+	title: string;
+	tagline: string;
 }
 
 export interface DailyRecap {
@@ -260,6 +352,8 @@ export interface DailyRecap {
 	actTitle: string;
 	projectProgress: number;
 	projectShipped: boolean;
+	/** Delayed consequences surfacing today (grift hype wearing off, fundamentals compounding) */
+	reveals?: string[];
 }
 
 export interface TelemetryPoint {
@@ -339,4 +433,20 @@ export interface SkillChallengeSpec {
 	mode: 'work' | 'flow';
 	title: string;
 	bonusLabel: string;
+}
+
+/** Options chosen on the final character step */
+export interface RunOptions {
+	hardcoreMode: boolean;
+	consentAlgorithmicNudges: boolean;
+	consentBiologicalBackup: boolean;
+}
+
+export type WallPaint = 'scenario' | 'cream' | 'sage' | 'terracotta' | 'blush' | 'navy' | 'charcoal';
+export type FloorStyle = 'scenario' | 'oak' | 'concrete' | 'carpet' | 'tile' | 'terrazzo';
+export type LightMood = 'natural' | 'warm' | 'cool' | 'neon';
+export interface RoomStyle {
+	wall: WallPaint;
+	floor: FloorStyle;
+	light: LightMood;
 }
