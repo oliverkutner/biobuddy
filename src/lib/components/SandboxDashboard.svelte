@@ -46,8 +46,16 @@
 		markLocalChatRead,
 		markLocalStoryIntroSeen,
 		syncMetaProfile,
-		updateLocalAvatarStyle
+		updateLocalAvatarStyle,
+		updateLocalRoomStyle
 	} from '#lib/local-store.js';
+	import {
+		FLOOR_STYLE_OPTIONS,
+		getRoomStyle,
+		LIGHT_MOOD_OPTIONS,
+		WALL_PAINT_OPTIONS
+	} from '#lib/room/decor.js';
+	import { SHOP_CATALOG } from '#lib/sim/shop.js';
 	import { retroSfx } from '#lib/retro-sfx.js';
 	import type {
 		Expression,
@@ -141,6 +149,7 @@
 	let lastInspectWheelAt = 0;
 	let inspectTouchStartX = 0;
 	let mirrorDialogOpen = $state(false);
+	let decorDialogOpen = $state(false);
 	let shortcutsOpen = $state(false);
 	let roomBarOpen = $state(false);
 	let mobileMenuOpen = $state(false);
@@ -299,7 +308,15 @@
 				retroSfx.playPhoneToggle();
 				return;
 			}
-			if (phoneOpen || routineSheetOpen || mirrorDialogOpen || shortcutsOpen || storyIntroOpen) return;
+			if (
+				phoneOpen ||
+				routineSheetOpen ||
+				mirrorDialogOpen ||
+				decorDialogOpen ||
+				shortcutsOpen ||
+				storyIntroOpen
+			)
+				return;
 
 			if (key === '1') handleFastForward(1);
 			else if (key === 'm') toggleMute();
@@ -1022,6 +1039,15 @@
 	}
 
 	const hasCat = $derived((game.roomUpgrades ?? []).includes('upg-room-cat'));
+	const roomStyle = $derived(getRoomStyle(game.roomStyle));
+	const ROOM_UPGRADES = SHOP_CATALOG.filter((item) => item.category === 'upgrade');
+	const ownedUpgrades = $derived(new Set(game.roomUpgrades ?? []));
+
+	function handleRoomStylePatch(patch: Parameters<typeof updateLocalRoomStyle>[1]) {
+		const next = updateLocalRoomStyle({ state: game, snapshots, audits, feed }, patch);
+		game = next.state;
+		retroSfx.playAdopt();
+	}
 
 	const MOOD_OPTIONS: { id: Expression; label: string }[] = [
 		{ id: 'optimistic', label: 'Ready' },
@@ -1056,6 +1082,7 @@
 			{gearTags}
 			activeHabitCount={game.activeHabits.length}
 			roomUpgrades={game.roomUpgrades ?? []}
+			roomStyle={game.roomStyle}
 			{actionTrigger}
 			status={game.status}
 			cameraMode="full"
@@ -1985,6 +2012,14 @@
 						Mochi
 					</button>
 				{/if}
+				<button
+					type="button"
+					onclick={() => (decorDialogOpen = true)}
+					class="pixel-btn flex min-h-8 items-center gap-1 px-2 py-0.5 text-[10px] uppercase"
+				>
+					<PixelIcon name="sliders" class="size-3.5 text-primary" />
+					Decor
+				</button>
 			</div>
 		{/if}
 
@@ -2141,6 +2176,17 @@
 						Mochi
 					</button>
 				{/if}
+				<button
+					type="button"
+					onclick={() => {
+						roomBarOpen = false;
+						decorDialogOpen = true;
+					}}
+					class="pixel-btn flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase"
+				>
+					<PixelIcon name="sliders" class="size-4 text-primary" />
+					Decor
+				</button>
 			</div>
 		{/if}
 
@@ -2866,7 +2912,7 @@
 
 <!-- MID-RUN 3D MIRROR / WARDROBE EDITOR MODAL -->
 <Dialog.Root bind:open={mirrorDialogOpen}>
-	<Dialog.Content class="pixel-panel max-h-[90dvh] max-w-lg overflow-y-auto">
+	<Dialog.Content class="pixel-panel max-h-[90dvh] max-w-lg grid-cols-[minmax(0,1fr)] overflow-y-auto">
 		<Dialog.Header class="pr-10 text-left">
 			<Dialog.Title class="apple-title flex items-center gap-2 uppercase">
 				<PixelIcon name="user" class="size-4 text-primary" />
@@ -3022,6 +3068,136 @@
 </Dialog.Root>
 
 <!-- KEYBOARD SHORTCUTS & CONTROLS HELP MODAL -->
+<!-- DECORATE: free paint / floor / lighting + shop furniture overview -->
+<Dialog.Root bind:open={decorDialogOpen}>
+	<Dialog.Content class="pixel-panel max-h-[90dvh] max-w-lg grid-cols-[minmax(0,1fr)] overflow-y-auto">
+		<Dialog.Header class="pr-10 text-left">
+			<Dialog.Title class="apple-title flex items-center gap-2 uppercase">
+				<PixelIcon name="home" class="size-4 text-primary" />
+				Decorate
+			</Dialog.Title>
+			<Dialog.Description>
+				Paint, floors and lighting are free and change instantly. Furniture comes from the Shop and
+				each piece has a real effect.
+			</Dialog.Description>
+		</Dialog.Header>
+
+		<div class="flex flex-col gap-3">
+			<div class="flex flex-col gap-1.5">
+				<span class="text-[10px] uppercase text-muted-foreground">Wall Paint</span>
+				<div class="grid grid-cols-4 gap-1 sm:grid-cols-7">
+					{#each WALL_PAINT_OPTIONS as opt (opt.id)}
+						<button
+							type="button"
+							aria-pressed={roomStyle.wall === opt.id}
+							onclick={() => handleRoomStylePatch({ wall: opt.id })}
+							class={cn(
+								'flex flex-col items-center gap-1 p-1 text-[9px] leading-tight uppercase',
+								roomStyle.wall === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
+							)}
+						>
+							<span
+								class="h-6 w-full border-2 border-border"
+								style={`background:${opt.id === 'scenario' ? 'repeating-linear-gradient(45deg,#e4e4e7 0 4px,#a1a1aa 4px 8px)' : opt.light};`}
+								aria-hidden="true"
+							></span>
+							{opt.label}
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<div class="flex flex-col gap-1.5">
+				<span class="text-[10px] uppercase text-muted-foreground">Floor</span>
+				<div class="grid grid-cols-3 gap-1 sm:grid-cols-6">
+					{#each FLOOR_STYLE_OPTIONS as opt (opt.id)}
+						<button
+							type="button"
+							aria-pressed={roomStyle.floor === opt.id}
+							onclick={() => handleRoomStylePatch({ floor: opt.id })}
+							class={cn(
+								'flex flex-col items-center gap-1 p-1 text-[9px] leading-tight uppercase',
+								roomStyle.floor === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
+							)}
+						>
+							<span
+								class="h-6 w-full border-2 border-border"
+								style={`background:repeating-conic-gradient(${opt.light[0]} 0 25%, ${opt.light[1]} 0 50%) 0 0/8px 8px;`}
+								aria-hidden="true"
+							></span>
+							{opt.label}
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<div class="flex flex-col gap-1.5">
+				<span class="text-[10px] uppercase text-muted-foreground">Lighting Mood</span>
+				<div class="grid grid-cols-2 gap-1 sm:grid-cols-4">
+					{#each LIGHT_MOOD_OPTIONS as opt (opt.id)}
+						<button
+							type="button"
+							aria-pressed={roomStyle.light === opt.id}
+							onclick={() => handleRoomStylePatch({ light: opt.id })}
+							class={cn(
+								'flex flex-col items-start gap-0.5 px-2 py-1.5 text-left',
+								roomStyle.light === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
+							)}
+						>
+							<span class="text-[10px] uppercase">{opt.label}</span>
+							<span class="text-[9px] leading-tight opacity-75">{opt.hint}</span>
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<div class="flex flex-col gap-1.5">
+				<span class="text-[10px] uppercase text-muted-foreground">
+					Furniture · {ROOM_UPGRADES.filter((u) => ownedUpgrades.has(u.id)).length}/{ROOM_UPGRADES.length} owned
+				</span>
+				<ul class="flex flex-col gap-1">
+					{#each ROOM_UPGRADES as item (item.id)}
+						{@const owned = ownedUpgrades.has(item.id)}
+						<li class="pixel-inset flex items-center gap-2 px-2 py-1.5">
+							<PixelIcon name={item.icon} class="size-4 shrink-0 text-primary" />
+							<div class="min-w-0 flex-1">
+								<div class="truncate text-[11px] text-foreground">{item.name}</div>
+								<div class="truncate text-[10px] text-muted-foreground">{item.effectLabel}</div>
+							</div>
+							{#if owned}
+								<span class="text-[10px] uppercase text-system-green">In room</span>
+							{:else}
+								<span class="metric-num text-[10px] text-muted-foreground">${item.price}</span>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			</div>
+		</div>
+
+		<Dialog.Footer class="gap-2">
+			<button
+				type="button"
+				onclick={() => {
+					decorDialogOpen = false;
+					openPhone('shop');
+				}}
+				class="pixel-btn-blue flex min-h-10 items-center justify-center gap-1.5 px-3 text-xs uppercase"
+			>
+				<PixelIcon name="shopping-bag" class="size-4" />
+				Shop furniture
+			</button>
+			<button
+				type="button"
+				onclick={() => (decorDialogOpen = false)}
+				class="pixel-btn min-h-10 px-3 text-xs uppercase"
+			>
+				Done
+			</button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
+
 <Dialog.Root bind:open={shortcutsOpen}>
 	<Dialog.Content class="pixel-panel max-w-sm">
 		<Dialog.Header class="pr-10 text-left">

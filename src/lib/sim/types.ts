@@ -250,6 +250,8 @@ export interface GameState {
 	gigsDoneToday?: number;
 	skillXp?: number;
 	roomUpgrades?: string[];
+	/** Free cosmetic decor picked in the Decorate dialog */
+	roomStyle?: RoomStyle;
 	market?: MarketState;
 	activeDilemma?: LifeEventDilemma | null;
 	seenDilemmaIds?: string[];
@@ -427,4 +429,13 @@ export interface RunOptions {
 	hardcoreMode: boolean;
 	consentAlgorithmicNudges: boolean;
 	consentBiologicalBackup: boolean;
+}
+
+export type WallPaint = 'scenario' | 'cream' | 'sage' | 'terracotta' | 'blush' | 'navy' | 'charcoal';
+export type FloorStyle = 'scenario' | 'oak' | 'concrete' | 'carpet' | 'tile' | 'terrazzo';
+export type LightMood = 'natural' | 'warm' | 'cool' | 'neon';
+export interface RoomStyle {
+	wall: WallPaint;
+	floor: FloorStyle;
+	light: LightMood;
 }

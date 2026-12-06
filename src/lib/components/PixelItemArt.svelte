@@ -29,6 +29,9 @@
 		| 'bedframe'
 		| 'rug'
 		| 'lamp'
+		| 'monstera'
+		| 'curtains'
+		| 'neon'
 		| 'cat'
 		| 'bottle'
 		| 'notebook'
@@ -60,6 +63,9 @@
 		if (id === 'upg-bedframe') return 'bedframe';
 		if (id === 'upg-cozy-rug') return 'rug';
 		if (id === 'upg-floor-lamp') return 'lamp';
+		if (id === 'upg-monstera') return 'monstera';
+		if (id === 'upg-blackout-curtains') return 'curtains';
+		if (id === 'upg-neon-sign') return 'neon';
 		if (id === 'upg-room-cat') return 'cat';
 		if (id === 'water-bottle' || visualTag === 'water_bottle') return 'bottle';
 		if (id === 'notebook' || visualTag === 'sleep_notebook') return 'notebook';
@@ -242,6 +248,31 @@
 			<rect x="6" y="3" width="5" height="1" fill="#64748b" />
 			<rect x="9" y="4" width="4" height="3" fill="#f59e0b" />
 			<rect x="10" y="7" width="2" height="2" fill="#fef08a" opacity="0.85" />
+		{:else if kind === 'monstera'}
+			<!-- Giant Monstera -->
+			<rect x="5" y="11" width="6" height="4" fill="#c2410c" />
+			<rect x="7" y="7" width="2" height="4" fill="#166534" />
+			<rect x="2" y="4" width="5" height="4" fill="#22c55e" />
+			<rect x="9" y="2" width="5" height="5" fill="#16a34a" />
+			<rect x="5" y="1" width="4" height="4" fill="#4ade80" />
+			<rect x="4" y="5" width="1" height="1" fill="#14532d" />
+			<rect x="11" y="4" width="1" height="1" fill="#14532d" />
+		{:else if kind === 'curtains'}
+			<!-- Blackout Curtains -->
+			<rect x="1" y="2" width="14" height="1" fill="#475569" />
+			<rect x="5" y="3" width="6" height="11" fill="#fde68a" />
+			<rect x="2" y="3" width="4" height="12" fill="#1e1b4b" />
+			<rect x="10" y="3" width="4" height="12" fill="#1e1b4b" />
+			<rect x="3" y="3" width="1" height="12" fill="#312e81" />
+			<rect x="12" y="3" width="1" height="12" fill="#312e81" />
+		{:else if kind === 'neon'}
+			<!-- TOUCH GRASS Neon -->
+			<rect x="1" y="4" width="14" height="8" fill="#18181b" />
+			<rect x="2" y="5" width="12" height="1" fill="#f0abfc" />
+			<rect x="2" y="10" width="12" height="1" fill="#f0abfc" />
+			<rect x="3" y="7" width="3" height="2" fill="#4ade80" />
+			<rect x="7" y="7" width="2" height="2" fill="#4ade80" />
+			<rect x="10" y="7" width="3" height="2" fill="#4ade80" />
 		{:else if kind === 'cat'}
 			<!-- Cute Pixel Cat Mochi -->
 			<rect x="3" y="3" width="2" height="3" fill="#f8fafc" />

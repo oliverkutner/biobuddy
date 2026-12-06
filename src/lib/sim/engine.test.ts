@@ -5,8 +5,10 @@ import {
 	applyDecision,
 	createInitialGameState,
 	fastForward,
-	getFeedNotifications
+	getFeedNotifications,
+	useRoomObject
 } from './engine.js';
+import { SHOP_CATALOG } from './shop.js';
 import { applyHoursSpent, needWarning } from './bills.js';
 import { dailyPresetFor, localDateKey } from './daily.js';
 import { NOTIFICATION_MAP } from './deck.js';
@@ -381,5 +383,35 @@ describe('choice paths', () => {
 		const grinder = recordPath({ ...base, stress: 75 }, ['hustle', 'hustle', 'hustle']);
 		expect(computeEndingArchetype(grinder).id).toBe('grindset-casualty');
 		expect(computeEndingArchetype({ ...grinder, stress: 40 }).id).toBe('quietly-thriving');
+	});
+});
+
+describe('room furniture upgrades', () => {
+	const fresh = () => ({ ...newRun(), energy: 40, stress: 50, hourOfDay: 10 });
+	const withUpg = (id: string) => ({ ...fresh(), roomUpgrades: [id] });
+
+	it('neon sign adds +5 XP to desk work', () => {
+		const base = useRoomObject(fresh(), 'desk').state.skillXp ?? 0;
+		const neon = useRoomObject(withUpg('upg-neon-sign'), 'desk').state.skillXp ?? 0;
+		expect(neon - base).toBe(5);
+	});
+
+	it('blackout curtains make bed rest more restful', () => {
+		const base = useRoomObject(fresh(), 'bed').state;
+		const curtains = useRoomObject(withUpg('upg-blackout-curtains'), 'bed').state;
+		expect(curtains.energy).toBeGreaterThan(base.energy);
+		expect(curtains.stress).toBeLessThan(base.stress);
+	});
+
+	it('monstera slows hourly stress build-up', () => {
+		const later = (s: GameState) => applyHoursSpent(s, { ...s, hourOfDay: 14 }).stress;
+		expect(later(withUpg('upg-monstera'))).toBeLessThan(later(fresh()));
+	});
+
+	it('all room upgrades are purchasable shop items', () => {
+		const ids = SHOP_CATALOG.filter((i) => i.category === 'upgrade').map((i) => i.id);
+		expect(ids).toEqual(
+			expect.arrayContaining(['upg-monstera', 'upg-blackout-curtains', 'upg-neon-sign'])
+		);
 	});
 });

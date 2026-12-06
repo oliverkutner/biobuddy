@@ -17,7 +17,15 @@
 		SkinTone
 	} from '#lib/schemas/onboarding.js';
 	import { HAIR_COLORS, mixHex, PANTS, SHOES, TOPS } from '#lib/avatar/wardrobe.js';
-	import type { RoomObjectId, RunStatus, VisualGearTag, WeatherKind } from '#lib/sim/types.js';
+	import { FLOOR_STYLES, getRoomStyle, LIGHT_MOODS, WALL_PAINTS } from '#lib/room/decor.js';
+	import type {
+		FloorStyle,
+		RoomObjectId,
+		RoomStyle,
+		RunStatus,
+		VisualGearTag,
+		WeatherKind
+	} from '#lib/sim/types.js';
 
 	interactivity();
 
@@ -42,6 +50,7 @@
 		gearTags?: VisualGearTag[];
 		activeHabitCount?: number;
 		roomUpgrades?: string[];
+		roomStyle?: RoomStyle;
 		actionTrigger?: { id: RoomObjectId; seq: number } | null;
 		status?: RunStatus;
 		cameraMode?: 'full' | 'closeup';
@@ -82,6 +91,7 @@
 		gearTags = [],
 		activeHabitCount = 1,
 		roomUpgrades = [],
+		roomStyle = undefined,
 		actionTrigger = null,
 		status = 'active',
 		cameraMode = 'full',
@@ -217,6 +227,19 @@
 				dark: makeCheckerTexture('#20242a', '#181c21')
 			}
 		};
+
+	// Decor floors (the 'scenario' entry keeps the apartment's own floor above)
+	const decorFloorTextures = Object.fromEntries(
+		(Object.keys(FLOOR_STYLES) as FloorStyle[])
+			.filter((id) => id !== 'scenario')
+			.map((id) => [
+				id,
+				{
+					light: makeCheckerTexture(...FLOOR_STYLES[id].light),
+					dark: makeCheckerTexture(...FLOOR_STYLES[id].dark)
+				}
+			])
+	) as Record<Exclude<FloorStyle, 'scenario'>, { light: THREE.DataTexture; dark: THREE.DataTexture }>;
 
 	// Low-poly 8-sided faceted LatheGeometry torso (PS1 / DS retro character proportions)
 	const torsoGeometry = (() => {
@@ -399,10 +422,17 @@
 	});
 	const gearSet = $derived(new Set(gearTags));
 	const upgradeSet = $derived(new Set(roomUpgrades));
-	const floorTex = $derived(
-		isDark ? floorTextures[roomScenario].dark : floorTextures[roomScenario].light
-	);
+	const decor = $derived(getRoomStyle(roomStyle));
+	const lightMood = $derived(LIGHT_MOODS[decor.light]);
+	const floorTex = $derived.by(() => {
+		const set = decor.floor === 'scenario' ? floorTextures[roomScenario] : decorFloorTextures[decor.floor];
+		return isDark ? set.dark : set.light;
+	});
 	const wallHex = $derived.by(() => {
+		if (decor.wall !== 'scenario') {
+			const paint = WALL_PAINTS[decor.wall];
+			return isDark ? paint.dark : paint.light;
+		}
 		if (isDark) {
 			if (roomScenario === 'night-shift') return '#121520';
 			if (roomScenario === 'credit-curious') return '#1a181c';
@@ -414,6 +444,7 @@
 		return '#f2f2f6';
 	});
 	const trimHex = $derived.by(() => {
+		if (decor.wall !== 'scenario') return isDark ? '#2c2c38' : WALL_PAINTS[decor.wall].trim;
 		if (isDark) return '#2c2c38';
 		if (roomScenario === 'broke-intern') return '#9ba2ad';
 		if (roomScenario === 'credit-curious') return '#3f352e';
@@ -594,7 +625,7 @@
 			set.sides.dispose();
 		}
 		toonGradient.dispose();
-		for (const pair of Object.values(floorTextures)) {
+		for (const pair of [...Object.values(floorTextures), ...Object.values(decorFloorTextures)]) {
 			pair.light.dispose();
 			pair.dark.dispose();
 		}
@@ -829,7 +860,7 @@
 <!-- Crisp Retro 3-Point Directional + Hemisphere Lighting (Dynamic Time-of-Day) -->
 <T.HemisphereLight
 	args={[
-		isNight ? '#94a3b8' : '#ffffff',
+		lightMood.sky ?? (isNight ? '#94a3b8' : '#ffffff'),
 		isDark || isNight ? '#1e2030' : '#cbd5e1',
 		isNight ? 0.72 : isDark ? 1.0 : 1.25
 	]}
@@ -837,8 +868,15 @@
 <T.DirectionalLight
 	position={[2.6, 4.4, 3.6]}
 	intensity={keyLightIntensity}
-	color={keyLightColor}
+	color={lightMood.key ?? keyLightColor}
 />
+{#if lightMood.accent && showRoom}
+	<!-- Lighting-mood accent glow (Decorate dialog) -->
+	<T.PointLight position={[-1.6, 2.4, -1.2]} color={lightMood.accent} intensity={1.4} distance={5.5} />
+	{#if decor.light === 'neon'}
+		<T.PointLight position={[1.6, 2.4, -1.2]} color="#22d3ee" intensity={1.2} distance={5.5} />
+	{/if}
+{/if}
 <T.DirectionalLight position={[-2.6, 2.0, 1.6]} intensity={isNight ? 0.4 : 0.65} color="#dbeafe" />
 <T.DirectionalLight
 	position={[0, 2.4, -2.6]}
@@ -2256,6 +2294,72 @@
 						intensity={1.1}
 						distance={3.8}
 					/>
+				</T.Group>
+			{/if}
+
+			{#if upgradeSet.has('upg-monstera')}
+				<!-- Giant Monstera "Gerald" (in front of the window, right of center) -->
+				<T.Group position={[0.62, 0, -1.72]}>
+					<T.Mesh position={[0, 0.17, 0]}>
+						<T.CylinderGeometry args={[0.2, 0.16, 0.34, 8]} />
+						<T.MeshToonMaterial color="#c2410c" gradientMap={toonGradient} />
+					</T.Mesh>
+					<T.Mesh position={[0, 0.55, 0]}>
+						<T.CylinderGeometry args={[0.025, 0.03, 0.5, 5]} />
+						<T.MeshToonMaterial color="#166534" gradientMap={toonGradient} />
+					</T.Mesh>
+					{#each [[-0.22, 0.78, 0.05, 0.6], [0.2, 0.92, -0.04, -0.5], [0.02, 1.08, 0.08, 0.1], [-0.12, 0.62, -0.14, 1.1], [0.24, 0.66, 0.12, -1.0]] as [lx, ly, lz, rz] (`${lx}${ly}`)}
+						<T.Mesh position={[lx, ly, lz]} rotation={[0.35, 0, rz]} scale={[1, 0.62, 0.16]}>
+							<T.IcosahedronGeometry args={[0.2, 0]} />
+							<T.MeshToonMaterial color={ly > 0.9 ? '#22c55e' : '#16a34a'} gradientMap={toonGradient} />
+						</T.Mesh>
+					{/each}
+				</T.Group>
+			{/if}
+
+			{#if upgradeSet.has('upg-blackout-curtains')}
+				<!-- Blackout curtains framing the window -->
+				<T.Group position={[0, 0, -2.12]}>
+					<T.Mesh position={[0, 3.18, 0.02]}>
+						<T.BoxGeometry args={[2.9, 0.05, 0.05]} />
+						<T.MeshToonMaterial color="#334155" gradientMap={toonGradient} />
+					</T.Mesh>
+					{#each [-1, 1] as side (side)}
+						<T.Group position={[side * 1.3, 1.9, 0.05]}>
+							{#each [-0.12, 0, 0.12] as fx (fx)}
+								<T.Mesh position={[fx, 0, Math.abs(fx) > 0 ? 0.02 : 0]}>
+									<T.BoxGeometry args={[0.13, 2.5, 0.05]} />
+									<T.MeshToonMaterial
+										color={fx === 0 ? '#312e81' : '#1e1b4b'}
+										gradientMap={toonGradient}
+									/>
+								</T.Mesh>
+							{/each}
+						</T.Group>
+					{/each}
+				</T.Group>
+			{/if}
+
+			{#if upgradeSet.has('upg-neon-sign')}
+				<!-- "TOUCH GRASS" neon hung in the window, above Gerald -->
+				<T.Group position={[0.55, 2.2, -2.06]} scale={0.78}>
+					<T.Mesh>
+						<T.BoxGeometry args={[1.0, 0.36, 0.03]} />
+						<T.MeshBasicMaterial color="#18181b" />
+					</T.Mesh>
+					{#each [0.15, -0.15] as by (by)}
+						<T.Mesh position={[0, by, 0.02]}>
+							<T.BoxGeometry args={[0.92, 0.025, 0.01]} />
+							<T.MeshBasicMaterial color="#f0abfc" />
+						</T.Mesh>
+					{/each}
+					{#each [-0.36, -0.22, -0.08, 0.1, 0.24, 0.38] as gx (gx)}
+						<T.Mesh position={[gx, 0, 0.02]}>
+							<T.BoxGeometry args={[0.09, 0.16, 0.01]} />
+							<T.MeshBasicMaterial color="#4ade80" />
+						</T.Mesh>
+					{/each}
+					<T.PointLight position={[0, 0, 0.35]} color="#d946ef" intensity={0.9} distance={2.6} />
 				</T.Group>
 			{/if}
 

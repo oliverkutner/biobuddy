@@ -12,6 +12,7 @@ import {
 } from '#lib/schemas/onboarding.js';
 import { applyHoursSpent, performWorkGig } from '#lib/sim/bills.js';
 import { BUDGET_PRESETS, NOTIFICATION_MAP } from '#lib/sim/deck.js';
+import { getRoomStyle, type RoomStyle } from '#lib/room/decor.js';
 import { decisionPathTags, recordPath, type PathTag } from '#lib/sim/path.js';
 import {
 	applyDecision,
@@ -602,6 +603,16 @@ export function updateLocalAvatarStyle(
 				...patch
 			}
 		}
+	};
+	saveLocalRun(next);
+	return next;
+}
+
+/** Free cosmetic room decor (paint, floor, lighting) */
+export function updateLocalRoomStyle(current: StoredRunData, patch: Partial<RoomStyle>): StoredRunData {
+	const next: StoredRunData = {
+		...current,
+		state: { ...current.state, roomStyle: { ...getRoomStyle(current.state.roomStyle), ...patch } }
 	};
 	saveLocalRun(next);
 	return next;

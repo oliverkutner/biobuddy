@@ -270,6 +270,37 @@ export const SHOP_CATALOG: ShopItem[] = [
 		icon: 'heart-solid',
 		effectLabel: '3D Room Pet · Click to Pet (-8 Stress)',
 		reaction: '“Mochi immediately claimed the center of the floor. Worth every cent.”'
+	},
+	{
+		id: 'upg-monstera',
+		category: 'upgrade',
+		name: 'Giant Monstera (“Gerald”)',
+		tagline: 'A big leafy roommate in the corner. Stress builds 8% slower all day.',
+		price: 42,
+		icon: 'leaf',
+		effectLabel: '3D Room Plant · -8% Stress Build-up',
+		reaction: '“Gerald has more leaves than you have hobbies. Breathing feels easier.”'
+	},
+	{
+		id: 'upg-blackout-curtains',
+		category: 'upgrade',
+		name: 'Blackout Curtains',
+		tagline: 'Heavy drapes on your window. Bed rests give +3 Energy and -2 Stress.',
+		price: 68,
+		icon: 'moon',
+		payLaterEligible: true,
+		effectLabel: '3D Window Drapes · Deeper Bed Rest',
+		reaction: '“Streetlight: defeated. Circadian rhythm: cautiously optimistic.”'
+	},
+	{
+		id: 'upg-neon-sign',
+		category: 'upgrade',
+		name: '“TOUCH GRASS” Neon Sign',
+		tagline: 'Glows above your workspace. Desk work earns +5 XP.',
+		price: 58,
+		icon: 'sparkles',
+		effectLabel: '3D Wall Neon · +5 XP per Desk Session',
+		reaction: '“Installed a sign telling you to go outside. Then sat under it for six hours.”'
 	}
 ];
 

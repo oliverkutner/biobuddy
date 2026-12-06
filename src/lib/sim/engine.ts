@@ -873,14 +873,16 @@ export function useRoomObject(
 			posterEngBonus +
 			(upgrades.has('upg-mattress-topper') ? 6 : 0) +
 			(upgrades.has('upg-bedframe') ? 5 : 0) +
-			(upgrades.has('upg-floor-lamp') ? 2 : 0);
+			(upgrades.has('upg-floor-lamp') ? 2 : 0) +
+			(upgrades.has('upg-blackout-curtains') ? 3 : 0);
 		const str =
 			baseStr +
 			posterStrBonus +
 			weatherStrBonus +
 			(upgrades.has('upg-mattress-topper') ? 3 : 0) +
 			(upgrades.has('upg-bedframe') ? 2 : 0) +
-			(upgrades.has('upg-floor-lamp') ? 2 : 0);
+			(upgrades.has('upg-floor-lamp') ? 2 : 0) +
+			(upgrades.has('upg-blackout-curtains') ? 2 : 0);
 		const timeWindow = getTimeWindowBuff(prev.hourOfDay ?? 8);
 		const earlyBedBonus = timeWindow.id === 'evening' ? 0.25 : 0.1;
 		next.energy = round1(clamp(prev.energy + eng * scale, 0, 100));
@@ -1000,7 +1002,8 @@ export function useRoomObject(
 			payBase * posterPayMult * career.payMultiplier * skillMult * focusWindowMult * flowMult * scale
 		);
 		const lampRelief = (upgrades.has('upg-floor-lamp') ? 2 : 0) + (perfectBonus ? 3 : 0);
-		const xpGain = Math.round((perfectBonus ? 22 : 15) * flowMult);
+		const xpGain =
+			Math.round((perfectBonus ? 22 : 15) * flowMult) + (upgrades.has('upg-neon-sign') ? 5 : 0);
 		const projGain = perfectBonus ? 18 : 12;
 		const nextProj = Math.min(100, (prev.projectProgress ?? 0) + projGain);
 		const justShipped = !prev.projectShipped && nextProj >= 100;
@@ -1379,6 +1382,7 @@ export function fastForward(
 			if (state.avatar.budgetPreset === 'mid-burnout') strDelta *= 0.85;
 			if (upgrades.has('upg-poster-sleep')) strDelta *= 0.85;
 			if (upgrades.has('upg-cozy-rug')) strDelta *= 0.92;
+			if (upgrades.has('upg-monstera')) strDelta *= 0.92;
 		}
 		if (upgrades.has('upg-room-cat')) {
 			strDelta -= 0.45;

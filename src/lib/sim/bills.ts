@@ -322,6 +322,7 @@ export function applyRealtimeNeedTick(
 	if (isOverloaded) stressGainPerHr += 0.5;
 	if (prev.avatar.budgetPreset === 'mid-burnout') stressGainPerHr *= 0.85;
 	if ((prev.roomUpgrades ?? []).includes('upg-poster-sleep')) stressGainPerHr *= 0.85;
+	if ((prev.roomUpgrades ?? []).includes('upg-monstera')) stressGainPerHr *= 0.92;
 	const nextStress = round1(clamp(prev.stress + stressGainPerHr * hoursDelta, 0, 100));
 
 	// Health drifts slightly down over the day (faster if running on fumes or high stress)

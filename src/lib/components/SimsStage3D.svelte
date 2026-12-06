@@ -11,7 +11,7 @@
 		Shoes,
 		SkinTone
 	} from '#lib/schemas/onboarding.js';
-	import type { RoomObjectId, RunStatus, VisualGearTag, WeatherKind } from '#lib/sim/types.js';
+	import type { RoomObjectId, RoomStyle, RunStatus, VisualGearTag, WeatherKind } from '#lib/sim/types.js';
 	import { cn } from '#lib/utils.js';
 
 	interface Props {
@@ -35,6 +35,7 @@
 		gearTags?: VisualGearTag[];
 		activeHabitCount?: number;
 		roomUpgrades?: string[];
+		roomStyle?: RoomStyle;
 		actionTrigger?: { id: RoomObjectId; seq: number } | null;
 		status?: RunStatus;
 		cameraMode?: 'full' | 'closeup';
@@ -75,6 +76,7 @@
 		gearTags = [],
 		activeHabitCount = 1,
 		roomUpgrades = [],
+		roomStyle = undefined,
 		actionTrigger = null,
 		status = 'active',
 		cameraMode = 'full',
@@ -195,6 +197,7 @@
 				{gearTags}
 				{activeHabitCount}
 				{roomUpgrades}
+				{roomStyle}
 				{actionTrigger}
 				{status}
 				{cameraMode}
