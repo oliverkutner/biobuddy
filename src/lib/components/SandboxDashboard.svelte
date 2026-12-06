@@ -1592,177 +1592,232 @@
 		{/if}
 	</header>
 
-	<!-- TOP-LEFT HUD (Desktop & Tablet): CLEAN TIME, CONDITIONS, FOCUSED SKIP CONTROLS & STORY PROGRESS -->
-	<div class="absolute top-5 left-5 z-20 hidden flex-col gap-3 sm:flex">
-		<!-- Clock + Date + Speed + Readable Weather/Window Bonus -->
-		<div class="flex flex-col gap-1.5">
-			<div class="flex items-center gap-2.5">
-				<div
-					class={cn(
-						'flex items-baseline gap-2',
-						hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-					)}
-				>
+	<!-- TOP-LEFT HUD (Desktop & Tablet): TWO PIXEL-ALIGNED 268px MODULAR HUD CARDS -->
+	<div class="absolute top-4 left-4 z-20 hidden w-[268px] flex-col gap-2 sm:flex">
+		<!-- CARD 1: CLOCK, INLINE SPEED SEGMENTED CONTROL, WEATHER BONUS & DAY ADVANCE -->
+		<div class="pixel-panel flex flex-col">
+			<!-- Top Row: Time + Date (Left) · Inline [II | 1x | 2x] Speed Selector (Right) -->
+			<div class="flex items-center justify-between gap-2 px-3 py-2">
+				<div class="flex items-center gap-2">
 					<PixelIcon
 						name={isNightClock ? 'moon' : 'sun'}
-						class={cn('size-4 shrink-0 self-center', isNightClock ? 'text-primary' : 'text-current')}
+						class={cn('size-4 shrink-0', isNightClock ? 'text-primary' : 'text-foreground')}
 					/>
-					<span class="metric-num text-[26px] leading-none">
-						{currentClock}
-					</span>
-					<span class="metric-num text-xs uppercase opacity-75">
-						{iosWeekdayShort} · Day {game.day}
-					</span>
+					<div class="flex flex-col gap-0.5">
+						<span class="metric-num text-xl leading-none text-foreground">
+							{currentClock}
+						</span>
+						<span class="metric-num text-[10px] leading-none uppercase text-muted-foreground">
+							{iosWeekdayShort} · Day {game.day}
+						</span>
+					</div>
 				</div>
-				<button
-					type="button"
-					onclick={cycleSimSpeed}
-					aria-label={simSpeed === 0 ? 'Resume live clock' : simSpeed === 1 ? 'Speed up to 2x' : 'Pause live clock'}
-					title={simSpeed === 0 ? 'Paused (click for 1x)' : simSpeed === 1 ? 'Live 1x (click for 2x)' : 'Fast 2x (click to pause)'}
-					class={cn(
-						'metric-num flex min-h-7 items-center gap-1 px-2 py-0.5 text-[10px] uppercase',
-						simSpeed === 0 ? 'pixel-btn-red' : simSpeed === 2 ? 'pixel-btn-blue' : 'pixel-btn'
-					)}
+
+				<!-- Crisp Inline Segmented Speed Control -->
+				<div
+					role="group"
+					aria-label="Simulation speed"
+					class="flex items-center border border-border bg-secondary/70 p-0.5"
 				>
-					<PixelIcon name={simSpeed === 0 ? 'pause' : 'play'} class="size-3" />
-					{simSpeed === 0 ? 'Paused' : `${simSpeed}x`}
-				</button>
+					<button
+						type="button"
+						aria-label="Pause simulation"
+						aria-pressed={simSpeed === 0}
+						onclick={() => (simSpeed = 0)}
+						class={cn(
+							'flex h-6 w-7 items-center justify-center text-[10px] uppercase transition-colors',
+							simSpeed === 0
+								? 'bg-system-red text-white'
+								: 'text-muted-foreground hover:text-foreground'
+						)}
+					>
+						<PixelIcon name="pause" class="size-3" />
+					</button>
+					<button
+						type="button"
+						aria-label="Normal 1x speed"
+						aria-pressed={simSpeed === 1}
+						onclick={() => (simSpeed = 1)}
+						class={cn(
+							'metric-num flex h-6 w-7 items-center justify-center text-[10px] uppercase transition-colors',
+							simSpeed === 1
+								? 'bg-primary text-white'
+								: 'text-muted-foreground hover:text-foreground'
+						)}
+					>
+						1x
+					</button>
+					<button
+						type="button"
+						aria-label="Fast 2x speed"
+						aria-pressed={simSpeed === 2}
+						onclick={() => (simSpeed = 2)}
+						class={cn(
+							'metric-num flex h-6 w-7 items-center justify-center text-[10px] uppercase transition-colors',
+							simSpeed === 2
+								? 'bg-primary text-white'
+								: 'text-muted-foreground hover:text-foreground'
+						)}
+					>
+						2x
+					</button>
+				</div>
 			</div>
 
+			<!-- Condition Strip: Weather + High-Contrast Active Window Bonus -->
 			<div
 				title={`${weatherMeta.label}: ${weatherMeta.buffNote} · ${timeWindow.note}`}
-				class={cn(
-					'flex items-center gap-1.5 text-[11px]',
-					hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-				)}
+				class="flex items-center justify-between gap-2 border-t border-border/45 px-3 py-1.5 text-[10px]"
 			>
-				<PixelIcon
-					name={currentWeather === 'rainy' || currentWeather === 'cloudy' ? 'cloud' : 'sun'}
-					class="size-3.5 shrink-0 text-primary"
-				/>
-				<span class="opacity-85">{weatherMeta.label}</span>
-				<span class="opacity-50">·</span>
+				<span class="flex items-center gap-1.5 text-muted-foreground">
+					<PixelIcon
+						name={currentWeather === 'rainy' || currentWeather === 'cloudy' ? 'cloud' : 'sun'}
+						class="size-3.5 shrink-0 text-primary"
+					/>
+					<span class="uppercase">{weatherMeta.label}</span>
+				</span>
 				<span
 					class={cn(
+						'metric-num px-1.5 py-0.5 text-[9px] uppercase',
 						timeWindow.id === 'latenight'
-							? 'text-system-red'
-							: timeWindow.id === 'focus' || timeWindow.id === 'morning'
-								? 'text-primary'
-								: 'opacity-90'
+							? 'bg-system-red/20 text-system-red'
+							: 'bg-primary/15 text-primary dark:bg-primary/25 dark:text-[#60a5fa]'
 					)}
 				>
-					{timeWindow.short}
+					{timeWindow.hint}
 				</span>
-				<span class="opacity-70">({timeWindow.hint})</span>
+			</div>
+
+			<!-- Focused Action Footer: Primary Next Day / Sleep + Secondary +7 Days -->
+			<div class="grid grid-cols-3 gap-1.5 px-2.5 pt-1 pb-2">
+				{#if currentHour >= 19}
+					<button
+						type="button"
+						disabled={busyAction !== null}
+						title={currentHour < 23 ? 'Sleep early for -0.25y Deep Sleep Bio-Age bonus!' : 'Sleep to start tomorrow'}
+						onclick={() => void handleSleepNight()}
+						class="pixel-btn-blue metric-num col-span-2 flex min-h-8 items-center justify-center gap-1.5 px-2 text-[10px] uppercase disabled:opacity-45"
+					>
+						<PixelIcon name="moon" class="size-3.5" />
+						{currentHour < 23 ? 'Sleep -0.25y' : 'Sleep'}
+					</button>
+				{:else}
+					<button
+						type="button"
+						disabled={busyAction !== null}
+						onclick={() => handleFastForward(1)}
+						class="pixel-btn-blue metric-num col-span-2 flex min-h-8 items-center justify-center gap-1 px-2 text-[11px] uppercase disabled:opacity-45"
+					>
+						{#if busyAction === 'ff:1'}
+							<Spinner class="size-3" />
+						{/if}
+						Next Day
+					</button>
+				{/if}
+				<button
+					type="button"
+					disabled={busyAction !== null}
+					onclick={() => handleFastForward(7)}
+					class="pixel-btn metric-num flex min-h-8 items-center justify-center gap-1 px-1.5 text-[10px] uppercase disabled:opacity-45"
+				>
+					{#if busyAction === 'ff:7'}
+						<Spinner class="size-3" />
+					{/if}
+					+7 Days
+				</button>
 			</div>
 		</div>
 
-		<!-- Focused Time-Advance Controls (No +180d deadline trap) -->
-		<div class="flex items-center gap-1.5">
-			{#if currentHour >= 19}
-				<button
-					type="button"
-					disabled={busyAction !== null}
-					title={currentHour < 23 ? 'Sleep early for -0.25y Deep Sleep Bio-Age bonus!' : 'Sleep to start tomorrow'}
-					onclick={() => void handleSleepNight()}
-					class="pixel-btn-blue metric-num flex min-h-8 items-center justify-center gap-1.5 px-3 py-0.5 text-[11px] uppercase disabled:opacity-45"
-				>
-					<PixelIcon name="moon" class="size-3.5" />
-					{currentHour < 23 ? 'Sleep (-0.25y)' : 'Sleep'}
-				</button>
-			{:else}
-				<button
-					type="button"
-					disabled={busyAction !== null}
-					onclick={() => handleFastForward(1)}
-					class="pixel-btn-blue metric-num flex min-h-8 items-center justify-center gap-1 px-3 py-0.5 text-[11px] uppercase disabled:opacity-45"
-				>
-					{#if busyAction === 'ff:1'}
-						<Spinner class="size-3" />
-					{/if}
-					Next Day
-				</button>
-			{/if}
-			<button
-				type="button"
-				disabled={busyAction !== null}
-				onclick={() => handleFastForward(7)}
-				class="pixel-btn metric-num flex min-h-8 items-center justify-center gap-1 px-2.5 py-0.5 text-[11px] uppercase disabled:opacity-45"
-			>
-				{#if busyAction === 'ff:7'}
-					<Spinner class="size-3" />
-				{/if}
-				+1 Week
-			</button>
-			<button
-				type="button"
-				disabled={busyAction !== null}
-				onclick={() => handleFastForward(30)}
-				class="pixel-btn metric-num hidden min-h-8 items-center justify-center gap-1 px-2.5 py-0.5 text-[11px] uppercase disabled:opacity-45 md:flex"
-			>
-				{#if busyAction === 'ff:30'}
-					<Spinner class="size-3" />
-				{/if}
-				+30d
-			</button>
-		</div>
-
-		<!-- Story Progress, Bio-Age & Main Project Mini-Bar -->
-		<div class="flex flex-col gap-2">
+		<!-- CARD 2: UNIFIED STORY ACT, VISUAL GOAL PIPS, BIO-AGE & MILESTONE STATUS -->
+		<div class="pixel-panel flex flex-col">
 			<button
 				type="button"
 				onclick={() => (storyIntroOpen = true)}
-				class={cn(
-					'metric-num flex flex-wrap items-center gap-2 self-start text-[11px] transition-opacity hover:opacity-80',
-					hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-				)}
+				class="flex items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-secondary/45"
 			>
-				<span class="flex items-center gap-1.5 uppercase">
-					<PixelIcon name="trophy" class="size-3.5 text-primary" />
-					Act {storyProgress.act.num}
-				</span>
-				<span class="opacity-45">|</span>
-				<span>{storyProgress.completedCount}/{storyProgress.totalCount} Goals</span>
-				<span class="opacity-45">|</span>
-				<span>Bio Age {(game.bioAge ?? 30).toFixed(1)}</span>
-				{#if (game.flowStreak ?? 0) >= 2}
-					<span class="text-primary">· Flow {game.flowStreak}d★</span>
-				{/if}
+				<div class="flex flex-col gap-1">
+					<div class="flex items-center gap-1.5 text-[11px] uppercase text-foreground">
+						<PixelIcon name="trophy" class="size-3.5 shrink-0 text-primary" />
+						<span>Act {storyProgress.act.num}</span>
+						{#if (game.flowStreak ?? 0) >= 2}
+							<span class="metric-num bg-primary/15 px-1 text-[9px] text-primary dark:bg-primary/25 dark:text-[#60a5fa]">
+								Flow {game.flowStreak}d★
+							</span>
+						{/if}
+					</div>
+					<!-- Crisp Visual Goal Pips -->
+					<div class="flex items-center gap-1.5">
+						<div class="flex items-center gap-1" aria-hidden="true">
+							{#each storyProgress.items as item (item.id)}
+								<span
+									class={cn(
+										'block size-2 border',
+										item.done
+											? 'border-system-green bg-system-green'
+											: 'border-border bg-secondary'
+									)}
+								></span>
+							{/each}
+						</div>
+						<span class="metric-num text-[10px] uppercase text-muted-foreground">
+							{storyProgress.completedCount}/{storyProgress.totalCount} Goals
+						</span>
+					</div>
+				</div>
+
+				<!-- Color-Coded Bio-Age Pill -->
+				<div class="flex flex-col items-end gap-0.5">
+					<span class="text-[9px] uppercase text-muted-foreground">Bio Age</span>
+					<span
+						class={cn(
+							'metric-num text-xs leading-none',
+							(game.bioAge ?? 30) < 30
+								? 'text-system-green'
+								: (game.bioAge ?? 30) >= 32
+									? 'text-system-red'
+									: 'text-foreground'
+						)}
+					>
+						{(game.bioAge ?? 30).toFixed(1)}y
+					</span>
+				</div>
 			</button>
 
-			<!-- Main Project Mini-Bar (Always-Visible Long-Term Milestone Progress) -->
+			<!-- Project Milestone Footer (Compact Passive Badge Once Shipped!) -->
 			<button
 				type="button"
 				onclick={() => openPhone('work')}
 				title={`Work Desk & Gigs build ${storyProgress.story.projectName} (+$${storyProgress.story.projectPassivePay}/day passive income when shipped)`}
-				class="flex w-[240px] flex-col gap-1.5 self-start text-left transition-opacity hover:opacity-85"
+				class="flex flex-col gap-1 border-t border-border/45 px-3 py-1.5 text-left transition-colors hover:bg-secondary/45"
 			>
-				<div
-					class={cn(
-						'metric-num flex items-center justify-between gap-2 text-[10px] uppercase',
-						hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-					)}
-				>
-					<span class="truncate opacity-85">{storyProgress.story.projectName}</span>
-					<span class={game.projectShipped ? 'text-system-green' : 'text-primary'}>
-						{game.projectShipped ? 'Shipped ★' : `${projectPct}%`}
-					</span>
-				</div>
-				<div class="h-2 w-full border border-border/80 bg-background/60">
-					<div
-						class={cn(
-							'h-full transition-all duration-300',
-							game.projectShipped ? 'bg-system-green' : 'bg-primary'
-						)}
-						style={`width: ${game.projectShipped ? 100 : projectPct}%`}
-					></div>
-				</div>
+				{#if game.projectShipped}
+					<div class="flex items-center justify-between gap-2 text-[10px]">
+						<span class="flex min-w-0 items-center gap-1.5 text-foreground">
+							<PixelIcon name="check" class="size-3 shrink-0 text-system-green" />
+							<span class="truncate uppercase">{storyProgress.story.projectName}</span>
+						</span>
+						<span class="metric-num shrink-0 uppercase text-system-green">
+							+${storyProgress.story.projectPassivePay}/d
+						</span>
+					</div>
+				{:else}
+					<div class="metric-num flex items-center justify-between gap-2 text-[10px] uppercase">
+						<span class="truncate text-muted-foreground">{storyProgress.story.projectName}</span>
+						<span class="shrink-0 text-primary">{projectPct}%</span>
+					</div>
+					<div class="h-1.5 w-full bg-secondary">
+						<div
+							class="h-full bg-primary transition-all duration-300"
+							style={`width: ${projectPct}%`}
+						></div>
+					</div>
+				{/if}
 			</button>
 		</div>
 
 		<!-- Dismissible Day 1 Quick-Start Mini-Checklist -->
 		{#if game.day === 1 && !day1GuideDismissed && !storyIntroOpen && game.status === 'active'}
-			<div class="pixel-panel flex w-[248px] flex-col gap-2 p-3">
+			<div class="pixel-panel flex flex-col gap-2 p-3">
 				<div class="flex items-center justify-between gap-2">
 					<span class="flex items-center gap-1.5 text-[10px] uppercase text-primary">
 						<PixelIcon name="sparkles" class="size-3.5" />
