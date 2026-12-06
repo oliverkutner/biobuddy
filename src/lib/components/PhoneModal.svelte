@@ -157,7 +157,7 @@
 		showCloseButton={false}
 		class="fixed inset-0 top-0 left-0 flex h-[100dvh] max-h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 shadow-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-[min(760px,88dvh)] sm:max-h-[88dvh] sm:w-[416px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:overflow-visible sm:rounded-[42px] sm:border-[5px] sm:border-[#9a9aa0] sm:bg-[#09090b] sm:p-[6px] sm:shadow-[0_24px_64px_rgba(0,0,0,0.65)] dark:sm:border-[#68686e]"
 	>
-		<!-- iPhone 18 Pro Physical Titanium Side Hardware Buttons (Desktop & Tablet) -->
+		<!-- FruitPhone Physical Titanium Side Hardware Buttons (Desktop & Tablet) -->
 		<div
 			class="pointer-events-none absolute top-20 -left-[8px] hidden h-6 w-[3px] rounded-l bg-[#8e8e93] sm:block"
 			aria-hidden="true"
@@ -179,7 +179,7 @@
 			aria-hidden="true"
 		></div>
 
-		<!-- INNER iPhone 18 Pro OLED SCREEN (Edge-to-Edge on Mobile, Rounded OLED on Desktop) -->
+		<!-- INNER FruitPhone OLED SCREEN (Edge-to-Edge on Mobile, Rounded OLED on Desktop) -->
 		<div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 bg-background sm:rounded-[34px] sm:border sm:border-white/10">
 		<!-- Accessible Dialog Title & Description -->
 		<Dialog.Header class="sr-only">
@@ -195,7 +195,7 @@
 				<span>{currentClock}</span>
 			</div>
 
-			<!-- iPhone 18 Pro Dynamic Island Pill (Face ID Sensor + Sapphire Front Camera Lens) -->
+			<!-- FruitPhone Dynamic Island Pill (Face ID Sensor + Sapphire Front Camera Lens) -->
 			<div
 				class="flex h-[22px] w-[96px] items-center justify-between rounded-full border border-white/10 bg-black px-2.5"
 				aria-hidden="true"
@@ -456,7 +456,7 @@
 												title="Split into 4 installments via PayLater365 (high interest if unpaid)"
 												disabled={busyAction !== null}
 												onclick={() => onShopBuy(item.id, true)}
-												class="pixel-btn-klarna metric-num min-h-9 px-2 py-1 text-[10px] uppercase disabled:opacity-40"
+												class="pixel-btn-paylater metric-num min-h-9 px-2 py-1 text-[10px] uppercase disabled:opacity-40"
 											>
 												<span class="font-bold">Pay in 4</span> · ${(total * 0.25).toFixed(0)}
 											</button>

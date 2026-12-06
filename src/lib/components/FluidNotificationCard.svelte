@@ -242,7 +242,7 @@
 						title="Split into 4 installments via PayLater365 (high interest if unpaid)"
 						disabled={busyAction !== null}
 						onclick={() => onDecide(card.id, 'adopt_paylater')}
-						class="pixel-btn-klarna metric-num flex items-center gap-1 px-2 py-0.5 text-[10px] uppercase disabled:opacity-45"
+						class="pixel-btn-paylater metric-num flex items-center gap-1 px-2 py-0.5 text-[10px] uppercase disabled:opacity-45"
 					>
 						{#if busyAction === `${card.id}:adopt_paylater`}
 							<Spinner class="size-3" />

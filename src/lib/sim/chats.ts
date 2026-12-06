@@ -166,7 +166,7 @@ export function triggerDailyChats(state: GameState): GameState {
 					path: ['rest'],
 					label: 'Need a calm reset tbh.',
 					effectHint: '-8 Stress · +4 Health · +10 Bond',
-					followUp: 'Step away from screens for 10 mins. You are already outpacing 90% of hustle Twitter.',
+					followUp: 'Step away from screens for 10 mins. You are already outpacing 90% of hustle Chirper.',
 					stressDelta: -8,
 					healthDelta: 4,
 					bondDelta: 10
@@ -251,7 +251,7 @@ export function triggerDailyChats(state: GameState): GameState {
 		pushMsg(
 			'kyle',
 			'kyle_d7',
-			'Bro my cousin’s Discord found an AI longevity token before listings. Want in for $40 or nah?',
+			'Bro my cousin’s VibeServer found an AI longevity token before listings. Want in for $40 or nah?',
 			[
 				{
 					id: 'k_d7_pass',

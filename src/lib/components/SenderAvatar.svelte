@@ -23,7 +23,7 @@
 	}
 
 	const NAMED_FACES: Record<string, FaceSpec> = {
-		'@DrHuberBroClipz': {
+		'@DrPodcastBroClipz': {
 			bg: '#dbeafe',
 			skin: '#ebb78e',
 			hair: '#3b2416',

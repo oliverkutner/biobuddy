@@ -40,7 +40,7 @@ export const BODY_TYPE_META: Record<
 	plus: {
 		label: 'Plus-Size / Curvy',
 		subtitle: 'Solid build, relentlessly targeted by aggressive wellness ad auctions.',
-		algorithmBias: 'Feed bias: Ozempik knockoffs, continuous glucose panic, detox teas & fasting clocks.',
+		algorithmBias: 'Feed bias: Semaglow knockoffs, continuous glucose panic, detox teas & fasting clocks.',
 		startingVitality: 59,
 		startingEnergy: 56,
 		startingStress: 42
@@ -75,7 +75,7 @@ export const STARTER_ITEMS: Record<StarterItemId, StarterItemMeta> = {
 	'knockoff-glasses': {
 		id: 'knockoff-glasses',
 		name: 'Discount Amber Glasses',
-		tagline: 'Makes Slack look like a sepia-toned 1970s thriller.',
+		tagline: 'Makes Pingly look like a sepia-toned 1970s thriller.',
 		dailyMinutes: 3,
 		effectNote: '+0.12 Energy/day (diminishes if stacked)',
 		visualTag: 'amber_glasses'
@@ -106,7 +106,7 @@ export const BUDGET_PRESETS: Record<BudgetPreset, BudgetPresetMeta> = {
 	'mid-burnout': {
 		id: 'mid-burnout',
 		title: 'Mid-Level Burnout',
-		subtitle: 'Studio apartment, real bed, mint mini-fridge, endless Slack.',
+		subtitle: 'Studio apartment, real bed, mint mini-fridge, endless Pingly.',
 		startingCash: 340,
 		startingDebt: 45,
 		dailyIncome: 34,
@@ -312,7 +312,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 	{
 		id: 'amber-glasses-pro',
 		platform: 'PodBro FM',
-		handle: '@DrHuberBroClipz',
+		handle: '@DrPodcastBroClipz',
 		timestampLabel: '4m ago',
 		title: 'Circadian Amber Blue-Blocker Frames',
 		body: 'Blocks 480nm light after dusk. Legit tiny sleep cue, though stacking 3 sleep gadgets adds pure clutter.',
@@ -430,7 +430,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		platform: 'BrainTok',
 		handle: '@GlowClinicTeleMed',
 		timestampLabel: 'Just now',
-		title: 'Ozempik-Lite "MetaboMist" Peptide Drop',
+		title: 'Semaglow-Lite "MetaboMist" Peptide Drop',
 		body: 'Viral gray-market metabolic spray. Huge 5-day hype rush, then nausea, cortisol spikes, and a $9/day subscription sinkhole.',
 		satireHook: 'Telehealth form took 19 seconds. Definitely normal.',
 		category: 'grift',

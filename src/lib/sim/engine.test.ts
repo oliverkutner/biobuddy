@@ -358,10 +358,15 @@ describe('choice paths', () => {
 	});
 
 	it('epilogue quotes the run back and the goal is graded', () => {
-		const s = recordPath({ ...newRun(), debt: 120 }, ['leverage', 'leverage', 'leverage', 'leverage']);
+		const s = recordPath({ ...newRun(), debt: 120 }, [
+			'leverage',
+			'leverage',
+			'leverage',
+			'leverage'
+		]);
 		const lines = pathEpilogue(s);
 		expect(lines).toHaveLength(3);
-		expect(lines[2]).toContain('financed 4 times');
+		expect(lines[2]).toContain('financed 4 purchases');
 		expect(goalVerdict(s).met).toBe(false);
 		expect(goalVerdict({ ...s, debt: 0 }).met).toBe(true);
 	});

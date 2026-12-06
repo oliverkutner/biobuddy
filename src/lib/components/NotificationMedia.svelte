@@ -244,7 +244,7 @@
 			<rect x="12" y="10" width="8" height="6" fill="#ffffff" />
 			<rect x="14" y="12" width="4" height="2" fill="#15803d" />
 		{:else if artId === 'paylater-wellness-pass'}
-			<!-- Klarna-Pink VIP Split-in-4 Card -->
+			<!-- Pastel-Pink VIP Split-in-4 Card -->
 			<rect width="32" height="24" fill="#18181b" />
 			<rect x="4" y="5" width="24" height="14" fill="#ffb3c7" />
 			<rect x="6" y="8" width="5" height="4" fill="#fde047" />

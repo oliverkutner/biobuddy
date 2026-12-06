@@ -63,7 +63,7 @@ export const MARKET_ASSETS: MarketAssetMeta[] = [
 	},
 	{
 		id: 'BITC',
-		name: 'BitCoin',
+		name: 'BitCorn',
 		kind: 'crypto',
 		risk: 'HIGH',
 		tagline: 'Digital gold. Trades 24/7 so your cortisol never sleeps.',
@@ -77,7 +77,7 @@ export const MARKET_ASSETS: MarketAssetMeta[] = [
 	},
 	{
 		id: 'SOLZ',
-		name: 'Solana-ish',
+		name: 'Solstice Chain',
 		kind: 'crypto',
 		risk: 'HIGH',
 		tagline: 'Fast L1 altcoin with staking yield and sharp swings.',
@@ -370,7 +370,7 @@ export function buyMarketAsset(
 		asset.risk === 'DEGEN'
 			? `“Apes together stressed. Bought $${spend.toFixed(0)} of ${asset.id}.”`
 			: asset.risk === 'LOW'
-				? `“Put $${spend.toFixed(0)} in ${asset.id}. Crypto Twitter is deeply bored.”`
+				? `“Put $${spend.toFixed(0)} in ${asset.id}. Crypto Chirper is deeply bored.”`
 				: `“Bought $${spend.toFixed(0)} of ${asset.id} at ${formatAssetPrice(price)}.”`;
 
 	return {

@@ -90,7 +90,7 @@ export function pathEpilogue(state: GameState): string[] {
 
 	const money =
 		lean.money === 'leverage'
-			? `You financed ${times(p.leverage)} in four painless* installments. *Painful.`
+			? `You financed ${p.leverage} ${p.leverage === 1 ? 'purchase' : 'purchases'} in four painless* installments. *Painful.`
 			: lean.money === 'cash'
 				? `You paid cash ${times(p.cash)}. Boring. Solvent. Free.`
 				: `Leverage ${p.leverage}, cash ${p.cash}. Your credit score shrugs.`;

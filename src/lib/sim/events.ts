@@ -87,7 +87,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 				energyDelta: -18,
 				stressDelta: 10,
 				xpDelta: 20,
-				reaction: '“Two hours of YouTube tutorials and electrical tape. Somehow it boots!”'
+				reaction: '“Two hours of TubeTube tutorials and electrical tape. Somehow it boots!”'
 			}
 		]
 	},
@@ -164,7 +164,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 				energyDelta: -16,
 				stressDelta: 8,
 				xpDelta: 28,
-				reaction: '“Stripe notifications singing! +$145 and serious XP.”'
+				reaction: '“Swipely notifications singing! +$145 and serious XP.”'
 			},
 			{
 				id: 'stay-chill',
@@ -376,12 +376,12 @@ const MARKET_NEWS_POOL: MarketNewsTemplate[] = [
 	{ headline: 'LongevAI peptide trial leaks positive data', assetId: 'BIOAI', impactPct: 0.28 },
 	{ headline: 'LongevAI CFO tweets cryptic emoji — shares slide', assetId: 'BIOAI', impactPct: -0.22 },
 	{ headline: 'Global ETF inflows hit record high', assetId: 'BORING', impactPct: 0.05 },
-	{ headline: 'BitCoin spot ETF inflows surge overnight', assetId: 'BITC', impactPct: 0.16 },
-	{ headline: 'Macro rate jitters dip BitCoin', assetId: 'BITC', impactPct: -0.14 },
-	{ headline: 'Solana-ish DEX volume explodes', assetId: 'SOLZ', impactPct: 0.24 },
-	{ headline: 'Solana-ish validators pause for coffee break', assetId: 'SOLZ', impactPct: -0.19 },
+	{ headline: 'BitCorn spot ETF inflows surge overnight', assetId: 'BITC', impactPct: 0.16 },
+	{ headline: 'Macro rate jitters dip BitCorn', assetId: 'BITC', impactPct: -0.14 },
+	{ headline: 'Solstice Chain DEX volume explodes', assetId: 'SOLZ', impactPct: 0.24 },
+	{ headline: 'Solstice Chain validators pause for coffee break', assetId: 'SOLZ', impactPct: -0.19 },
 	{ headline: 'PodBro pumps $CORTI live on stream!', assetId: 'CORTI', impactPct: 0.52 },
-	{ headline: '$CORTI dev deletes Discord — panic dump!', assetId: 'CORTI', impactPct: -0.44 }
+	{ headline: '$CORTI dev deletes VibeServer — panic dump!', assetId: 'CORTI', impactPct: -0.44 }
 ];
 
 export function rollMarketNews(

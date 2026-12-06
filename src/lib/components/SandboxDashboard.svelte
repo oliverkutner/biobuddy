@@ -1316,7 +1316,7 @@
 							type="button"
 							disabled={busyAction !== null || game.cash < 10}
 							onclick={() => handlePayDebt(Math.min(game.cash, game.debt))}
-							class="pixel-btn-klarna px-2 py-0.5 text-[10px] font-bold uppercase disabled:opacity-45"
+							class="pixel-btn-paylater px-2 py-0.5 text-[10px] font-bold uppercase disabled:opacity-45"
 						>
 							Clear Debt
 						</button>
@@ -1742,7 +1742,7 @@
 						type="button"
 						disabled={busyAction !== null || game.cash < 10}
 						onclick={() => handlePayDebt(Math.min(game.cash, game.debt))}
-						class="pixel-btn-klarna min-h-7 px-2 py-0.5 text-[10px] font-bold uppercase disabled:opacity-40"
+						class="pixel-btn-paylater min-h-7 px-2 py-0.5 text-[10px] font-bold uppercase disabled:opacity-40"
 					>
 						Clear
 					</button>
@@ -1979,7 +1979,7 @@
 						type="button"
 						disabled={busyAction !== null}
 						onclick={() => handleQuickRoomAction('pet')}
-						class="pixel-btn-klarna flex min-h-8 items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase disabled:opacity-45"
+						class="pixel-btn-paylater flex min-h-8 items-center gap-1 px-2 py-0.5 text-[10px] font-bold uppercase disabled:opacity-45"
 					>
 						<PixelIcon name="heart-solid" class="size-3.5" />
 						Mochi
@@ -2135,7 +2135,7 @@
 							roomBarOpen = false;
 							handleQuickRoomAction('pet');
 						}}
-						class="pixel-btn-klarna flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase"
+						class="pixel-btn-paylater flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase"
 					>
 						<PixelIcon name="heart-solid" class="size-4" />
 						Mochi
@@ -2801,7 +2801,7 @@
 						type="button"
 						disabled={busyAction !== null}
 						onclick={() => handleInspectDecide(inspectedToast.id, 'adopt_paylater')}
-						class="pixel-btn-klarna metric-num min-h-9 flex-1 px-3 py-1.5 text-[11px] uppercase disabled:opacity-45"
+						class="pixel-btn-paylater metric-num min-h-9 flex-1 px-3 py-1.5 text-[11px] uppercase disabled:opacity-45"
 					>
 						<span class="font-bold">Pay in 4</span> · ${(inspectedToast.upfrontCost * 0.25).toFixed(0)}
 					</button>
@@ -2849,7 +2849,7 @@
 						class={cn(
 							'flex flex-col items-start gap-0.5 px-3 py-2 text-left',
 							opt.debtDelta && opt.debtDelta > 0
-								? 'pixel-btn-klarna'
+								? 'pixel-btn-paylater'
 								: idx === 0
 									? 'pixel-btn-blue'
 									: 'pixel-btn'

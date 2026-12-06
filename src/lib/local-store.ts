@@ -23,11 +23,7 @@ import {
 	purchaseShopItem,
 	useRoomObject
 } from '#lib/sim/engine.js';
-import {
-	computeUpdatedMeta,
-	resolveLifeDilemma,
-	type AchievementMeta
-} from '#lib/sim/events.js';
+import { computeUpdatedMeta, resolveLifeDilemma, type AchievementMeta } from '#lib/sim/events.js';
 import {
 	buyMarketAsset,
 	ensureMarketState,
@@ -333,9 +329,7 @@ export function applyLocalRoomObject(
 	perfectBonus = false
 ): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
 	const raw = useRoomObject(current.state, objectId, perfectBonus);
-	const result = raw.blocked
-		? raw
-		: { ...raw, state: applyHoursSpent(current.state, raw.state) };
+	const result = raw.blocked ? raw : { ...raw, state: applyHoursSpent(current.state, raw.state) };
 	if (result.blocked) {
 		return {
 			data: current,
@@ -477,9 +471,13 @@ export function applyLocalMarketSell(
 	};
 }
 
-export function applyLocalMarketSellAll(
-	current: StoredRunData
-): { data: StoredRunData; reaction: string; note: string; realizedPnl: number; blocked?: boolean } {
+export function applyLocalMarketSellAll(current: StoredRunData): {
+	data: StoredRunData;
+	reaction: string;
+	note: string;
+	realizedPnl: number;
+	blocked?: boolean;
+} {
 	const result = sellAllMarketAssets(current.state);
 	if (result.blocked) {
 		return {
@@ -534,9 +532,7 @@ export function applyLocalWorkGig(
 	perfectBonus = false
 ): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
 	const raw = withPath(performWorkGig(current.state, gigId, perfectBonus), ['hustle']);
-	const result = raw.blocked
-		? raw
-		: { ...raw, state: applyHoursSpent(current.state, raw.state) };
+	const result = raw.blocked ? raw : { ...raw, state: applyHoursSpent(current.state, raw.state) };
 	if (result.blocked) {
 		return { data: current, reaction: result.reaction, note: result.note, blocked: true };
 	}
@@ -617,9 +613,7 @@ export function applyLocalNpcAction(
 	actionId: 'chat' | 'hangout' | 'perk'
 ): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
 	const raw = interactWithNpc(current.state, npcId, actionId);
-	const result = raw.blocked
-		? raw
-		: { ...raw, state: applyHoursSpent(current.state, raw.state) };
+	const result = raw.blocked ? raw : { ...raw, state: applyHoursSpent(current.state, raw.state) };
 	if (result.blocked) {
 		return { data: current, reaction: result.reaction, note: result.note, blocked: true };
 	}
@@ -707,9 +701,10 @@ export function loadMetaProfile(): PlayerMetaProfile {
 	}
 }
 
-export function syncMetaProfile(
-	state: GameState
-): { meta: PlayerMetaProfile; newlyUnlocked: AchievementMeta[] } {
+export function syncMetaProfile(state: GameState): {
+	meta: PlayerMetaProfile;
+	newlyUnlocked: AchievementMeta[];
+} {
 	const current = loadMetaProfile();
 	const updated = computeUpdatedMeta(state, current);
 	if (typeof window !== 'undefined') {

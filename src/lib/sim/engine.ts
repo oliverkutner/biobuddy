@@ -892,7 +892,7 @@ export function useRoomObject(
 			preset === 'broke-intern'
 				? '“No bedframe, no debt. Floor mattress stays undefeated.”'
 				: preset === 'credit-curious'
-					? '“Slept on a $2,400 recovery mattress. Still woke up checking Slack.”'
+					? '“Slept on a $2,400 recovery mattress. Still woke up checking Pingly.”'
 					: preset === 'night-shift'
 						? '“Blackout curtains shut at 2 PM. Pure circadian defiance.”'
 						: preset === 'suburban-parent'

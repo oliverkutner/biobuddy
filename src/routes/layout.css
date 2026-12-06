@@ -374,8 +374,8 @@
 	transition: transform 60ms steps(2);
 }
 
-/* Klarna-Inspired Pink Pay-in-4 Installment Pixel Button (High-Contrast Black Ink) */
-.pixel-btn-klarna {
+/* Pastel Pink Pay-in-4 Installment Pixel Button (High-Contrast Black Ink) */
+.pixel-btn-paylater {
 	background-color: transparent;
 	border-style: solid;
 	border-width: 6px;
@@ -393,7 +393,7 @@
 .pixel-btn-ink:hover:not(:disabled),
 .pixel-btn-green:hover:not(:disabled),
 .pixel-btn-red:hover:not(:disabled),
-.pixel-btn-klarna:hover:not(:disabled) {
+.pixel-btn-paylater:hover:not(:disabled) {
 	filter: brightness(1.06);
 }
 
@@ -402,7 +402,7 @@
 .pixel-btn-ink:active:not(:disabled),
 .pixel-btn-green:active:not(:disabled),
 .pixel-btn-red:active:not(:disabled),
-.pixel-btn-klarna:active:not(:disabled) {
+.pixel-btn-paylater:active:not(:disabled) {
 	transform: translateY(2px);
 }
 
