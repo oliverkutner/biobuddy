@@ -2235,18 +2235,18 @@
 						gradientMap={toonGradient}
 					/>
 				</T.Mesh>
-				<!-- Reflective Mirror Glass + Crisp Pixel Sheen -->
+				<!-- Reflective Mirror Glass + soft vertical reflection band (no hard glare stroke) -->
 				<T.Mesh position={[0, 0.68, 0.03]} rotation={[-0.08, 0, 0]}>
 					<T.PlaneGeometry args={[0.4, 1.2]} />
 					<T.MeshBasicMaterial color={isDark ? '#334155' : '#dbeafe'} />
 				</T.Mesh>
-				<T.Mesh position={[-0.06, 0.88, 0.034]} rotation={[-0.08, 0, -0.45]}>
-					<T.PlaneGeometry args={[0.22, 0.06]} />
-					<T.MeshBasicMaterial color="#ffffff" />
+				<T.Mesh position={[-0.12, 0.68, 0.032]} rotation={[-0.08, 0, 0]}>
+					<T.PlaneGeometry args={[0.07, 1.14]} />
+					<T.MeshBasicMaterial color="#ffffff" transparent opacity={isDark ? 0.07 : 0.28} />
 				</T.Mesh>
-				<T.Mesh position={[0.05, 0.56, 0.034]} rotation={[-0.08, 0, -0.45]}>
-					<T.PlaneGeometry args={[0.16, 0.04]} />
-					<T.MeshBasicMaterial color="#ffffff" />
+				<T.Mesh position={[-0.06, 0.68, 0.032]} rotation={[-0.08, 0, 0]}>
+					<T.PlaneGeometry args={[0.025, 1.14]} />
+					<T.MeshBasicMaterial color="#ffffff" transparent opacity={isDark ? 0.05 : 0.2} />
 				</T.Mesh>
 				<T.Mesh position={[0, 0.52, -0.22]} rotation={[0.26, 0, 0]}>
 					<T.BoxGeometry args={[0.05, 1.06, 0.04]} />
@@ -2708,13 +2708,17 @@
 					<T.MeshToonMaterial color={skinMat.skin} gradientMap={toonGradient} />
 				</T.Mesh>
 				{#if side < 0 && gearSet.has('water_bottle')}
-					<!-- Hexagonal water bottle held in the left hand -->
-					<T.Group position={[-0.018, -armRig.foreLen - 0.04, 0.05]} rotation={[0.15, 0, 0.1]}>
+					<!-- Hexagonal water bottle gripped in the fist: upright (cancels the elbow bend),
+					     centered in the hand so cap and base poke out above and below the fingers -->
+					<T.Group
+						position={[0, -armRig.foreLen - armRig.handH * 0.42, armRig.handW * 0.18]}
+						rotation={[0.16, 0, 0]}
+					>
 						<T.Mesh>
-							<T.CylinderGeometry args={[0.034, 0.034, 0.155, 6]} />
+							<T.CylinderGeometry args={[0.028, 0.028, 0.17, 6]} />
 							<T.MeshToonMaterial color="#38bdf8" gradientMap={toonGradient} />
 						</T.Mesh>
-						<T.Mesh position={[0, 0.09, 0]}>
+						<T.Mesh position={[0, 0.1, 0]}>
 							<T.CylinderGeometry args={[0.02, 0.024, 0.03, 6]} />
 							<T.MeshToonMaterial color="#1e293b" gradientMap={toonGradient} />
 						</T.Mesh>
