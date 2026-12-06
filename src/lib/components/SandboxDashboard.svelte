@@ -1344,7 +1344,7 @@
 							class={cn('size-3.5 shrink-0', isNightClock ? 'text-primary' : 'text-current')}
 						/>
 						<span class="metric-num text-xl leading-none">{currentClock}</span>
-						<span class="metric-num text-[10px] uppercase opacity-80">D{game.day}</span>
+						<span class="metric-num text-[10px] uppercase opacity-80">Day {game.day}</span>
 					</div>
 					<button
 						type="button"
@@ -1475,8 +1475,8 @@
 				compact
 				value={Math.min(game.frictionTolerance, game.routineMinutes)}
 				max={game.frictionTolerance}
-				label="Daily Habit Load"
-				shortLabel="Load"
+				label="Daily Routine Time"
+				shortLabel="Routine"
 				displayValue={`${game.routineMinutes}/${game.frictionTolerance}m`}
 				icon="clock-solid"
 				tone={isOverloaded ? 'destructive' : game.routineMinutes > game.frictionTolerance * 0.75 ? 'warning' : 'info'}
@@ -1491,167 +1491,181 @@
 		{/if}
 	</div>
 
-	<!-- TOP-LEFT HUD (Desktop & Tablet): FRAMELESS LIVE TIME & DAY + SPEED + SKIP + TACTICAL PROJECT & DAY 1 GUIDE -->
-	<div class="absolute top-4 left-4 z-20 hidden flex-col gap-1.5 sm:flex">
-		<div class="flex items-center gap-2">
-			<div
-				class={cn(
-					'flex items-center gap-2',
-					hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-				)}
-			>
-				<PixelIcon
-					name={isNightClock ? 'moon' : 'sun'}
-					class={cn('size-4 shrink-0', isNightClock ? 'text-primary' : 'text-current')}
-				/>
-				<span class="metric-num text-2xl leading-none sm:text-[28px]">
-					{currentClock}
-				</span>
-				<span class="metric-num text-xs uppercase opacity-80 sm:text-sm">
-					{iosWeekdayShort} · D{game.day}
-				</span>
+	<!-- TOP-LEFT HUD (Desktop & Tablet): CLEAN TIME, CONDITIONS, FOCUSED SKIP CONTROLS & STORY PROGRESS -->
+	<div class="absolute top-5 left-5 z-20 hidden flex-col gap-3 sm:flex">
+		<!-- Clock + Date + Speed + Readable Weather/Window Bonus -->
+		<div class="flex flex-col gap-1.5">
+			<div class="flex items-center gap-2.5">
+				<div
+					class={cn(
+						'flex items-baseline gap-2',
+						hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
+					)}
+				>
+					<PixelIcon
+						name={isNightClock ? 'moon' : 'sun'}
+						class={cn('size-4 shrink-0 self-center', isNightClock ? 'text-primary' : 'text-current')}
+					/>
+					<span class="metric-num text-[26px] leading-none">
+						{currentClock}
+					</span>
+					<span class="metric-num text-xs uppercase opacity-75">
+						{iosWeekdayShort} · Day {game.day}
+					</span>
+				</div>
+				<button
+					type="button"
+					onclick={cycleSimSpeed}
+					aria-label={simSpeed === 0 ? 'Resume live clock' : simSpeed === 1 ? 'Speed up to 2x' : 'Pause live clock'}
+					title={simSpeed === 0 ? 'Paused (click for 1x)' : simSpeed === 1 ? 'Live 1x (click for 2x)' : 'Fast 2x (click to pause)'}
+					class={cn(
+						'metric-num flex min-h-7 items-center gap-1 px-2 py-0.5 text-[10px] uppercase',
+						simSpeed === 0 ? 'pixel-btn-red' : simSpeed === 2 ? 'pixel-btn-blue' : 'pixel-btn'
+					)}
+				>
+					<PixelIcon name={simSpeed === 0 ? 'pause' : 'play'} class="size-3" />
+					{simSpeed === 0 ? 'Paused' : `${simSpeed}x`}
+				</button>
 			</div>
-			<button
-				type="button"
-				onclick={cycleSimSpeed}
-				aria-label={simSpeed === 0 ? 'Resume live clock' : simSpeed === 1 ? 'Speed up to 2x' : 'Pause live clock'}
-				title={simSpeed === 0 ? 'Paused (click for 1x)' : simSpeed === 1 ? 'Live 1x (click for 2x)' : 'Fast 2x (click to pause)'}
-				class={cn(
-					'metric-num flex min-h-7 items-center gap-1 px-1.5 py-0.5 text-[10px] uppercase',
-					simSpeed === 0 ? 'pixel-btn-red' : simSpeed === 2 ? 'pixel-btn-blue' : 'pixel-btn'
-				)}
-			>
-				<PixelIcon name={simSpeed === 0 ? 'pause' : 'play'} class="size-3" />
-				{simSpeed === 0 ? 'Pause' : `${simSpeed}x`}
-			</button>
+
 			<div
-				title={`${weatherMeta.label}: ${weatherMeta.buffNote}`}
+				title={`${weatherMeta.label}: ${weatherMeta.buffNote} · ${timeWindow.note}`}
 				class={cn(
-					'metric-num hidden items-center gap-1 text-[10px] uppercase sm:flex',
+					'flex items-center gap-1.5 text-[11px]',
 					hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
 				)}
 			>
 				<PixelIcon
 					name={currentWeather === 'rainy' || currentWeather === 'cloudy' ? 'cloud' : 'sun'}
-					class="size-3.5 text-primary"
+					class="size-3.5 shrink-0 text-primary"
 				/>
-				{weatherMeta.short}
-			</div>
-			<div
-				title={timeWindow.note}
-				class={cn(
-					'metric-num hidden items-center gap-1 text-[10px] uppercase md:flex',
-					timeWindow.id === 'latenight'
-						? 'text-system-red'
-						: timeWindow.id === 'focus'
-							? 'text-primary'
-							: '',
-					hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-				)}
-			>
-				· {timeWindow.short}
+				<span class="opacity-85">{weatherMeta.label}</span>
+				<span class="opacity-50">·</span>
+				<span
+					class={cn(
+						timeWindow.id === 'latenight'
+							? 'text-system-red'
+							: timeWindow.id === 'focus' || timeWindow.id === 'morning'
+								? 'text-primary'
+								: 'opacity-90'
+					)}
+				>
+					{timeWindow.short}
+				</span>
+				<span class="opacity-70">({timeWindow.hint})</span>
 			</div>
 		</div>
 
-		<div class="grid grid-cols-2 gap-1 sm:grid-cols-4">
+		<!-- Focused Time-Advance Controls (No +180d deadline trap) -->
+		<div class="flex items-center gap-1.5">
 			{#if currentHour >= 19}
 				<button
 					type="button"
 					disabled={busyAction !== null}
 					title={currentHour < 23 ? 'Sleep early for -0.25y Deep Sleep Bio-Age bonus!' : 'Sleep to start tomorrow'}
 					onclick={() => void handleSleepNight()}
-					class="pixel-btn-blue metric-num flex min-h-8 items-center justify-center gap-1 px-2 py-0.5 text-[10px] uppercase disabled:opacity-45"
+					class="pixel-btn-blue metric-num flex min-h-8 items-center justify-center gap-1.5 px-3 py-0.5 text-[11px] uppercase disabled:opacity-45"
 				>
-					<PixelIcon name="moon" class="size-3" />
-					Sleep
+					<PixelIcon name="moon" class="size-3.5" />
+					{currentHour < 23 ? 'Sleep (-0.25y)' : 'Sleep'}
 				</button>
 			{:else}
 				<button
 					type="button"
 					disabled={busyAction !== null}
 					onclick={() => handleFastForward(1)}
-					class="pixel-btn-blue metric-num flex min-h-8 items-center justify-center gap-0.5 px-2 py-0.5 text-[11px] uppercase disabled:opacity-45"
+					class="pixel-btn-blue metric-num flex min-h-8 items-center justify-center gap-1 px-3 py-0.5 text-[11px] uppercase disabled:opacity-45"
 				>
 					{#if busyAction === 'ff:1'}
 						<Spinner class="size-3" />
 					{/if}
-					+1D
+					Next Day
 				</button>
 			{/if}
-			{#each [7, 30, 180] as const as jumpDays (jumpDays)}
-				<button
-					type="button"
-					disabled={busyAction !== null}
-					onclick={() => handleFastForward(jumpDays)}
-					class={cn(
-						'pixel-btn metric-num flex min-h-8 items-center justify-center gap-0.5 px-2 py-0.5 text-[11px] uppercase disabled:opacity-45',
-						(jumpDays === 30 || jumpDays === 180) && 'hidden sm:flex'
-					)}
-				>
-					{#if busyAction === `ff:${jumpDays}`}
-						<Spinner class="size-3" />
-					{/if}
-					+{jumpDays}D
-				</button>
-			{/each}
+			<button
+				type="button"
+				disabled={busyAction !== null}
+				onclick={() => handleFastForward(7)}
+				class="pixel-btn metric-num flex min-h-8 items-center justify-center gap-1 px-2.5 py-0.5 text-[11px] uppercase disabled:opacity-45"
+			>
+				{#if busyAction === 'ff:7'}
+					<Spinner class="size-3" />
+				{/if}
+				+1 Week
+			</button>
+			<button
+				type="button"
+				disabled={busyAction !== null}
+				onclick={() => handleFastForward(30)}
+				class="pixel-btn metric-num hidden min-h-8 items-center justify-center gap-1 px-2.5 py-0.5 text-[11px] uppercase disabled:opacity-45 md:flex"
+			>
+				{#if busyAction === 'ff:30'}
+					<Spinner class="size-3" />
+				{/if}
+				+30d
+			</button>
 		</div>
 
-		<!-- Compact 3-Act Story Rush, Bio-Age & Flow Streak Strip -->
-		<button
-			type="button"
-			onclick={() => (storyIntroOpen = true)}
-			class={cn(
-				'metric-num flex flex-wrap items-center gap-1.5 self-start text-[10px] uppercase transition-opacity hover:opacity-80 sm:text-[11px]',
-				hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-			)}
-		>
-			<PixelIcon name="trophy" class="size-3.5 text-primary" />
-			<span>Act {storyProgress.act.num}</span>
-			<span class="opacity-70">·</span>
-			<span>Goal {storyProgress.completedCount}/{storyProgress.totalCount}</span>
-			<span class="opacity-70">·</span>
-			<span>Bio {(game.bioAge ?? 30).toFixed(1)}y</span>
-			{#if (game.flowStreak ?? 0) >= 2}
-				<span class="text-primary">· Flow {game.flowStreak}D★</span>
-			{/if}
-		</button>
-
-		<!-- Main Project Mini-Bar (Always-Visible Long-Term Milestone Progress) -->
-		<button
-			type="button"
-			onclick={() => openPhone('work')}
-			title={`Work Desk & Gigs build ${storyProgress.story.projectName} (+$${storyProgress.story.projectPassivePay}/day passive income when shipped)`}
-			class="flex w-[230px] flex-col gap-1 self-start text-left transition-opacity hover:opacity-85"
-		>
-			<div
+		<!-- Story Progress, Bio-Age & Main Project Mini-Bar -->
+		<div class="flex flex-col gap-2">
+			<button
+				type="button"
+				onclick={() => (storyIntroOpen = true)}
 				class={cn(
-					'metric-num flex items-center justify-between gap-2 text-[10px] uppercase',
+					'metric-num flex flex-wrap items-center gap-2 self-start text-[11px] transition-opacity hover:opacity-80',
 					hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
 				)}
 			>
-				<span class="truncate">{storyProgress.story.projectName}</span>
-				<span class={game.projectShipped ? 'text-system-green' : 'text-primary'}>
-					{game.projectShipped ? 'Shipped ★' : `${projectPct}%`}
+				<span class="flex items-center gap-1.5 uppercase">
+					<PixelIcon name="trophy" class="size-3.5 text-primary" />
+					Act {storyProgress.act.num}
 				</span>
-			</div>
-			<div class="h-1.5 w-full border border-border/80 bg-background/60">
+				<span class="opacity-45">|</span>
+				<span>{storyProgress.completedCount}/{storyProgress.totalCount} Goals</span>
+				<span class="opacity-45">|</span>
+				<span>Bio Age {(game.bioAge ?? 30).toFixed(1)}</span>
+				{#if (game.flowStreak ?? 0) >= 2}
+					<span class="text-primary">· Flow {game.flowStreak}d★</span>
+				{/if}
+			</button>
+
+			<!-- Main Project Mini-Bar (Always-Visible Long-Term Milestone Progress) -->
+			<button
+				type="button"
+				onclick={() => openPhone('work')}
+				title={`Work Desk & Gigs build ${storyProgress.story.projectName} (+$${storyProgress.story.projectPassivePay}/day passive income when shipped)`}
+				class="flex w-[240px] flex-col gap-1.5 self-start text-left transition-opacity hover:opacity-85"
+			>
 				<div
 					class={cn(
-						'h-full transition-all duration-300',
-						game.projectShipped ? 'bg-system-green' : 'bg-primary'
+						'metric-num flex items-center justify-between gap-2 text-[10px] uppercase',
+						hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
 					)}
-					style={`width: ${game.projectShipped ? 100 : projectPct}%`}
-				></div>
-			</div>
-		</button>
+				>
+					<span class="truncate opacity-85">{storyProgress.story.projectName}</span>
+					<span class={game.projectShipped ? 'text-system-green' : 'text-primary'}>
+						{game.projectShipped ? 'Shipped ★' : `${projectPct}%`}
+					</span>
+				</div>
+				<div class="h-2 w-full border border-border/80 bg-background/60">
+					<div
+						class={cn(
+							'h-full transition-all duration-300',
+							game.projectShipped ? 'bg-system-green' : 'bg-primary'
+						)}
+						style={`width: ${game.projectShipped ? 100 : projectPct}%`}
+					></div>
+				</div>
+			</button>
+		</div>
 
 		<!-- Dismissible Day 1 Quick-Start Mini-Checklist -->
 		{#if game.day === 1 && !day1GuideDismissed && !storyIntroOpen && game.status === 'active'}
-			<div class="pixel-panel mt-0.5 flex w-[250px] flex-col gap-1.5 p-2.5">
+			<div class="pixel-panel flex w-[248px] flex-col gap-2 p-3">
 				<div class="flex items-center justify-between gap-2">
 					<span class="flex items-center gap-1.5 text-[10px] uppercase text-primary">
-						<PixelIcon name="sparkles" class="size-3" />
-						Day 1 Quick Start
+						<PixelIcon name="sparkles" class="size-3.5" />
+						Day 1 Checklist
 					</span>
 					<button
 						type="button"
@@ -1662,18 +1676,18 @@
 						<PixelIcon name="close" class="size-3" />
 					</button>
 				</div>
-				<div class="flex flex-col gap-1 text-[10px]">
+				<div class="flex flex-col gap-1 text-[11px]">
 					<button
 						type="button"
 						onclick={() => handleQuickRoomAction('desk')}
-						class="flex items-center justify-between gap-2 px-1 py-0.5 text-left transition-colors hover:bg-secondary/60"
+						class="flex items-center justify-between gap-2 px-1.5 py-1 text-left transition-colors hover:bg-secondary/60"
 					>
-						<span class={cn('flex items-center gap-1.5', day1Worked && 'text-muted-foreground line-through')}>
+						<span class={cn('flex items-center gap-2', day1Worked && 'text-muted-foreground line-through')}>
 							<PixelIcon
 								name={day1Worked ? 'check' : 'laptop'}
 								class={cn('size-3 shrink-0', day1Worked ? 'text-system-green' : 'text-primary')}
 							/>
-							1. Work Desk or Gig
+							Work Desk or Gig
 						</span>
 						{#if !day1Worked}
 							<span class="text-[9px] uppercase text-primary">Go</span>
@@ -1682,27 +1696,27 @@
 					<button
 						type="button"
 						onclick={() => openPhone('stats')}
-						class="flex items-center justify-between gap-2 px-1 py-0.5 text-left transition-colors hover:bg-secondary/60"
+						class="flex items-center justify-between gap-2 px-1.5 py-1 text-left transition-colors hover:bg-secondary/60"
 					>
-						<span class={cn('flex items-center gap-1.5', day1CheckedChat && 'text-muted-foreground line-through')}>
+						<span class={cn('flex items-center gap-2', day1CheckedChat && 'text-muted-foreground line-through')}>
 							<PixelIcon
 								name={day1CheckedChat ? 'check' : 'smartphone'}
 								class={cn('size-3 shrink-0', day1CheckedChat ? 'text-system-green' : 'text-primary')}
 							/>
-							2. Reply in Phone Chats
+							Check Phone Chats
 						</span>
 						{#if !day1CheckedChat}
-							<span class="metric-num bg-system-red px-1 text-[9px] text-white">{unreadChats}</span>
+							<span class="metric-num bg-system-red px-1.5 text-[9px] text-white">{unreadChats}</span>
 						{/if}
 					</button>
 					<button
 						type="button"
 						onclick={() => void handleSleepNight()}
-						class="flex items-center justify-between gap-2 px-1 py-0.5 text-left transition-colors hover:bg-secondary/60"
+						class="flex items-center justify-between gap-2 px-1.5 py-1 text-left transition-colors hover:bg-secondary/60"
 					>
-						<span class="flex items-center gap-1.5">
+						<span class="flex items-center gap-2">
 							<PixelIcon name="moon" class="size-3 shrink-0 text-primary" />
-							3. Sleep before 23:00
+							Sleep before 23:00
 						</span>
 						<span class="text-[9px] uppercase text-system-green">-0.25y</span>
 					</button>
@@ -1740,16 +1754,16 @@
 		{/if}
 	</div>
 
-	<!-- TOP-RIGHT CORNER HUD (Desktop & Tablet): FRAMELESS LEVELS + WALLET -->
+	<!-- TOP-RIGHT CORNER HUD (Desktop & Tablet): SPACIOUS STAT RINGS + CLEAR WALLET & BILL ACTION -->
 	<aside
 		aria-label="Character levels"
-		class="absolute top-4 right-4 z-20 hidden flex-col items-end gap-2 sm:flex"
+		class="absolute top-5 right-5 z-20 hidden flex-col items-end gap-3 sm:flex"
 	>
 		<button
 			type="button"
 			onclick={() => openPhone('stats')}
 			aria-label="Open detailed biometrics and story goals"
-			class="grid grid-cols-2 gap-2.5 text-left transition-transform hover:scale-[1.02] sm:flex sm:items-center sm:gap-3.5"
+			class="flex items-start gap-4 text-left transition-transform hover:scale-[1.02]"
 		>
 			<StatRing
 				value={vitalitySpring.current}
@@ -1784,8 +1798,8 @@
 			<StatRing
 				value={Math.min(game.frictionTolerance, game.routineMinutes)}
 				max={game.frictionTolerance}
-				label="Daily Habit Load"
-				shortLabel="Load"
+				label="Daily Routine Time"
+				shortLabel="Routine"
 				displayValue={`${game.routineMinutes}/${game.frictionTolerance}m`}
 				icon="clock-solid"
 				tone={isOverloaded ? 'destructive' : game.routineMinutes > game.frictionTolerance * 0.75 ? 'warning' : 'info'}
@@ -1793,105 +1807,119 @@
 			/>
 		</button>
 
-		<!-- Prominent Money Count -->
-		<div
-			class={cn(
-				'flex items-center gap-1.5',
-				hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-			)}
-		>
-			<PixelIcon name="coins" class="size-5 shrink-0 text-primary" />
-			<span class="metric-num text-xl leading-none tracking-tight sm:text-2xl">
-				{formatCurrency(cashSpring.current)}
-			</span>
-		</div>
-
-		<!-- Next Regular Bill Countdown + 1-Day Warning + Quick Work Shortcut -->
-		<button
-			type="button"
-			onclick={() => openPhone('work')}
-			class={cn(
-				'metric-num flex items-center gap-1 text-[10px] uppercase transition-opacity hover:opacity-80',
-				nextBillPreview.days === 1
-					? 'pixel-btn-red px-2 py-0.5 text-white'
-					: hudOnDarkBackdrop
-						? 'hud-float-dark'
-						: 'hud-float-light'
-			)}
-		>
-			{#if nextBillPreview.days === 1}
-				<span>Due Tomorrow: -${nextBillPreview.amount} · Earn</span>
-			{:else}
-				<span class="opacity-80">Bill:</span>
-				<span class="text-system-red">-${nextBillPreview.amount}</span>
-				<span class="opacity-75">in {nextBillPreview.days}d · Earn</span>
-			{/if}
-		</button>
-
-		{#if portfolioSummary.holdingCount > 0}
-			<button
-				type="button"
-				onclick={() => openPhone('invest')}
+		<!-- Wallet & Upcoming Bill Block -->
+		<div class="flex flex-col items-end gap-1.5">
+			<div
 				class={cn(
-					'metric-num flex items-center gap-1.5 text-[11px] uppercase transition-opacity hover:opacity-80',
+					'flex items-center gap-2',
 					hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
 				)}
 			>
-				<PixelIcon name="trending-up" class="size-3.5 text-primary" />
-				<span>Invest {formatCurrency(portfolioSummary.totalValue)}</span>
+				<PixelIcon name="coins" class="size-5 shrink-0 text-primary" />
+				<span class="metric-num text-2xl leading-none tracking-tight">
+					{formatCurrency(cashSpring.current)}
+				</span>
+			</div>
+
+			<!-- Clear Separation Between Bill Info & Interactive Earn CTA -->
+			<div class="flex items-center gap-2">
 				<span
 					class={cn(
-						portfolioSummary.unrealizedPnl >= 0 ? 'text-system-green' : 'text-system-red'
+						'metric-num text-[11px]',
+						nextBillPreview.days === 1
+							? 'text-system-red'
+							: hudOnDarkBackdrop
+								? 'hud-float-dark'
+								: 'hud-float-light'
 					)}
 				>
-					({portfolioSummary.unrealizedPnl >= 0 ? '+' : '-'}${Math.abs(portfolioSummary.unrealizedPnl).toFixed(0)})
+					{#if nextBillPreview.days === 1}
+						{nextBillPreview.label} due tomorrow (-${nextBillPreview.amount})
+					{:else}
+						<span class="opacity-75">{nextBillPreview.label}:</span>
+						<span class="text-system-red">-${nextBillPreview.amount}</span>
+						<span class="opacity-75">in {nextBillPreview.days}d</span>
+					{/if}
 				</span>
-			</button>
-		{/if}
-
-		{#if game.debt > 0}
-			<div class="flex items-center gap-1.5">
-				<span
+				<button
+					type="button"
+					onclick={() => openPhone('work')}
 					class={cn(
-						'metric-num text-xs uppercase text-system-red',
+						'flex min-h-7 items-center gap-1 px-2 py-0.5 text-[10px] uppercase',
+						nextBillPreview.days === 1 ? 'pixel-btn-red' : 'pixel-btn'
+					)}
+				>
+					Earn
+				</button>
+			</div>
+
+			{#if portfolioSummary.holdingCount > 0}
+				<button
+					type="button"
+					onclick={() => openPhone('invest')}
+					class={cn(
+						'metric-num flex items-center gap-1.5 text-[11px] transition-opacity hover:opacity-80',
 						hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
 					)}
 				>
-					Pay in 4 -{formatCurrency(debtSpring.current)}
-				</span>
-				<button
-					type="button"
-					disabled={busyAction !== null || game.cash < 10}
-					onclick={() => handlePayDebt(Math.min(50, game.cash, game.debt))}
-					class="pixel-btn px-1.5 py-0.5 text-[10px] uppercase disabled:opacity-40"
-				>
-					Pay $50
+					<PixelIcon name="trending-up" class="size-3.5 text-primary" />
+					<span>Portfolio {formatCurrency(portfolioSummary.totalValue)}</span>
+					<span
+						class={cn(
+							portfolioSummary.unrealizedPnl >= 0 ? 'text-system-green' : 'text-system-red'
+						)}
+					>
+						({portfolioSummary.unrealizedPnl >= 0 ? '+' : '-'}${Math.abs(portfolioSummary.unrealizedPnl).toFixed(0)})
+					</span>
 				</button>
-				<button
-					type="button"
-					disabled={busyAction !== null || game.cash < 10}
-					onclick={() => handlePayDebt(Math.min(game.cash, game.debt))}
-					class="pixel-btn-klarna px-1.5 py-0.5 text-[10px] font-bold uppercase disabled:opacity-40"
-				>
-					Clear
-				</button>
-			</div>
-		{/if}
+			{/if}
+
+			{#if game.debt > 0}
+				<div class="flex items-center gap-1.5 pt-0.5">
+					<span
+						class={cn(
+							'metric-num text-[11px] text-system-red',
+							hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
+						)}
+					>
+						Debt -{formatCurrency(debtSpring.current)}
+					</span>
+					<button
+						type="button"
+						disabled={busyAction !== null || game.cash < 10}
+						onclick={() => handlePayDebt(Math.min(50, game.cash, game.debt))}
+						class="pixel-btn min-h-7 px-2 py-0.5 text-[10px] uppercase disabled:opacity-40"
+					>
+						Pay $50
+					</button>
+					<button
+						type="button"
+						disabled={busyAction !== null || game.cash < 10}
+						onclick={() => handlePayDebt(Math.min(game.cash, game.debt))}
+						class="pixel-btn-klarna min-h-7 px-2 py-0.5 text-[10px] font-bold uppercase disabled:opacity-40"
+					>
+						Clear
+					</button>
+				</div>
+			{/if}
+		</div>
 	</aside>
 
 	<!-- CENTER OVERLAY: EPHEMERAL PIXEL THOUGHT CLOUD (DISAPPEARS WITH TIME) & DELTA POPUPS -->
 	<main class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-between pt-34 pb-28 sm:pt-14 sm:pb-6">
-		<!-- Stepped-Pixel Thought Cloud / iMessage Bubble Floating Above Avatar's Head (Auto-Hides!) -->
+		<!-- Flat Organic Pixel Thought Cloud (Distinct from Interactive Buttons!) -->
 		<div class="flex min-h-14 flex-col items-center gap-1.5 px-3">
 			{#if reactionThought}
 				<div class="animate-in fade-in-0 zoom-in-95 flex flex-col items-center duration-150">
-					<div class="pixel-btn-blue relative max-w-[270px] px-3 py-1.5 text-center text-[11px] leading-snug text-white sm:max-w-[330px] sm:text-xs">
+					<div
+						class="pixel-thought pointer-events-none relative max-w-[285px] px-3.5 py-2 text-center text-[11px] leading-relaxed italic sm:max-w-[340px] sm:text-xs"
+					>
 						{reactionThought}
 					</div>
-					<!-- Descending Pixel Thought Cloud Puffs Pointing Down to Avatar Head -->
-					<div class="mt-0.5 flex flex-col items-center gap-0.5" aria-hidden="true">
-						<span class="block size-2 border-2 border-border bg-primary"></span>
-						<span class="ml-2 block size-1.5 border border-border bg-primary"></span>
+					<!-- Soft Monochrome Descending Thought Puffs Pointing Down to Avatar -->
+					<div class="mt-1 flex flex-col items-center gap-1" aria-hidden="true">
+						<span class="block size-2 border border-zinc-500/80 bg-white/95 dark:border-zinc-500 dark:bg-[#1c1c24]/95"></span>
+						<span class="ml-2.5 block size-1.5 border border-zinc-500/80 bg-white/95 dark:border-zinc-500 dark:bg-[#1c1c24]/95"></span>
 					</div>
 				</div>
 			{/if}

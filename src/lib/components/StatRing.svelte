@@ -118,7 +118,7 @@
 	aria-valuemax={max}
 	aria-valuenow={Math.round(value)}
 	title={`${label}: ${displayValue}`}
-	class={cn('flex flex-col items-center gap-0.5', className)}
+	class={cn('flex flex-col items-center', compact ? 'gap-0.5' : 'min-w-[54px] gap-1', className)}
 >
 	<div
 		class={cn(
@@ -144,22 +144,24 @@
 			<PixelIcon name={icon} class={compact ? 'size-3.5' : 'size-4 sm:size-[18px]'} />
 		</div>
 	</div>
-	<span
-		class={cn(
-			'metric-num leading-none',
-			compact ? 'text-[10px]' : 'text-[11px]',
-			onDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-		)}
-	>
-		{displayValue}
-	</span>
-	<span
-		class={cn(
-			'leading-none uppercase opacity-85',
-			compact ? 'text-[8px]' : 'text-[9px]',
-			onDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-		)}
-	>
-		{shortLabel}
-	</span>
+	<div class="flex flex-col items-center gap-0.5">
+		<span
+			class={cn(
+				'metric-num leading-none',
+				compact ? 'text-[10px]' : 'text-xs',
+				onDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
+			)}
+		>
+			{displayValue}
+		</span>
+		<span
+			class={cn(
+				'leading-none uppercase tracking-wider opacity-75',
+				compact ? 'text-[8px]' : 'text-[9px]',
+				onDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
+			)}
+		>
+			{shortLabel}
+		</span>
+	</div>
 </div>

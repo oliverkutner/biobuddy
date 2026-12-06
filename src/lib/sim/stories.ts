@@ -316,18 +316,39 @@ export function getCurrentStoryAct(state: GameState): StoryActSpec {
 export function getTimeWindowBuff(hourOfDay: number): {
 	id: 'morning' | 'focus' | 'evening' | 'latenight';
 	short: string;
+	hint: string;
 	note: string;
 } {
 	if (hourOfDay >= 6 && hourOfDay < 11) {
-		return { id: 'morning', short: 'AM SUN', note: 'Morning Window: Workout gives 1.5x Health' };
+		return {
+			id: 'morning',
+			short: 'Morning',
+			hint: '1.5x workout',
+			note: 'Morning Window: Workout gives 1.5x Health'
+		};
 	}
 	if (hourOfDay >= 11 && hourOfDay < 18) {
-		return { id: 'focus', short: 'PEAK WORK', note: 'Focus Window: Desk & Gigs pay +25% bonus' };
+		return {
+			id: 'focus',
+			short: 'Peak Work',
+			hint: '+25% pay',
+			note: 'Focus Window: Desk & Gigs pay +25% bonus'
+		};
 	}
 	if (hourOfDay >= 18 && hourOfDay < 23) {
-		return { id: 'evening', short: 'WIND DOWN', note: 'Evening Window: Sleep before 23:00 for Bio-Age bonus' };
+		return {
+			id: 'evening',
+			short: 'Evening',
+			hint: 'sleep bonus',
+			note: 'Evening Window: Sleep before 23:00 for Bio-Age bonus'
+		};
 	}
-	return { id: 'latenight', short: 'LATE NIGHT', note: 'Danger Window: Predatory ads spike & energy drains faster' };
+	return {
+		id: 'latenight',
+		short: 'Late Night',
+		hint: 'fast drain',
+		note: 'Danger Window: Predatory ads spike & energy drains faster'
+	};
 }
 
 export function evaluateStoryProgress(state: GameState): {
