@@ -75,10 +75,19 @@
 			<rect x="4" y="12" width="8" height="2" fill="#fff" />
 			<rect x="7" y="3" width="2" height="3" fill={tile} />
 		{:else if app === 'friends'}
-			<rect x="2" y="3" width="4" height="4" fill="#fff" />
-			<rect x="1" y="8" width="6" height="6" fill="#fff" />
-			<rect x="10" y="2" width="4" height="4" fill="#fde68a" />
-			<rect x="9" y="7" width="6" height="7" fill="#fde68a" />
+			<!-- back friend (yellow): round head + shoulders -->
+			<rect x="10" y="2" width="3" height="1" fill="#fde68a" />
+			<rect x="9" y="3" width="5" height="3" fill="#fde68a" />
+			<rect x="10" y="6" width="3" height="1" fill="#fde68a" />
+			<rect x="9" y="8" width="5" height="1" fill="#fde68a" />
+			<rect x="8" y="9" width="7" height="4" fill="#fde68a" />
+			<!-- front friend (white), overlapping -->
+			<rect x="4" y="4" width="3" height="1" fill="#fff" />
+			<rect x="3" y="5" width="5" height="3" fill="#fff" />
+			<rect x="4" y="8" width="3" height="1" fill="#fff" />
+			<rect x="3" y="10" width="5" height="1" fill="#fff" />
+			<rect x="2" y="11" width="7" height="4" fill="#fff" />
+			<rect x="8" y="11" width="1" height="4" fill={tile} />
 		{:else if app === 'log'}
 			<rect x="3" y="1" width="10" height="14" fill="#fff" />
 			<rect x="5" y="4" width="6" height="1" fill={tile} />
