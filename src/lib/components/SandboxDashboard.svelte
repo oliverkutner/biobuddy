@@ -77,6 +77,7 @@
 		computeEndingArchetype,
 		countUnreadChats,
 	} from '#lib/sim/chats.js';
+	import { goalVerdict, pathEpilogue, recordPath } from '#lib/sim/path.js';
 	import { WEATHER_META } from '#lib/sim/social.js';
 	import { evaluateStoryProgress, getTimeWindowBuff } from '#lib/sim/stories.js';
 	import type {
@@ -979,7 +980,10 @@
 		if (busyAction !== null) return;
 		if (currentHour < 23) {
 			// Early bedtime Deep Sleep Bio-Age bonus!
-			game = { ...game, bioAge: Math.max(18, Math.round(((game.bioAge ?? 30) - 0.25) * 10) / 10) };
+			game = recordPath(
+				{ ...game, bioAge: Math.max(18, Math.round(((game.bioAge ?? 30) - 0.25) * 10) / 10) },
+				['rest']
+			);
 		}
 		handleFastForward(1);
 	}
@@ -2585,6 +2589,20 @@
 				{endEpilogue}
 			</Dialog.Description>
 		</Dialog.Header>
+
+		<!-- How you played: your choices quoted back to you -->
+		{@const verdict = goalVerdict(game)}
+		<section class="pixel-inset space-y-1.5 p-2.5" aria-label="How you played">
+			<div class="text-[10px] uppercase text-muted-foreground">How you played</div>
+			<ul class="space-y-1 text-[11px] leading-snug text-foreground">
+				{#each pathEpilogue(game) as line (line)}
+					<li>{line}</li>
+				{/each}
+			</ul>
+			<p class={cn('text-[11px]', verdict.met ? 'text-system-green' : 'text-system-red')}>
+				{verdict.text}
+			</p>
+		</section>
 
 		<!-- Final Scorecard -->
 		<div class="grid grid-cols-2 gap-2">

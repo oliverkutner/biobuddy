@@ -143,6 +143,10 @@ export type PhoneAppTab = 'work' | 'shop' | 'invest' | 'stats' | 'log';
 
 export type WorkGigId = 'micro-task' | 'client-sprint' | 'delivery-shift' | 'sell-clutter';
 
+/** Satirical choice axes: Hustle vs Rest, Hype vs Skeptic, Leverage vs Cash */
+export type PathTag = 'hustle' | 'rest' | 'hype' | 'skeptic' | 'leverage' | 'cash';
+export type ChoicePath = Record<PathTag, number>;
+
 export interface DilemmaOption {
 	id: string;
 	label: string;
@@ -154,6 +158,8 @@ export interface DilemmaOption {
 	stressDelta?: number;
 	xpDelta?: number;
 	reaction: string;
+	/** Which way this choice pushes your path */
+	path?: PathTag[];
 }
 
 export interface LifeEventDilemma {
@@ -263,6 +269,8 @@ export interface GameState {
 	nudgesConsent?: boolean;
 	/** Sold your sleep data: small daily dividend, grifts hunt you harder when tired */
 	bioBackupConsent?: boolean;
+	/** Counts of each choice-path tag, quoted back in the finale */
+	path?: ChoicePath;
 	/** Set for Daily Protocol runs: ISO date whose shared seed every player gets */
 	dailySeed?: string;
 	storyIntroSeen?: boolean;
@@ -283,6 +291,7 @@ export interface ChatReplyOption {
 	projectDelta?: number;
 	immunityDelta?: number;
 	bondDelta?: number;
+	path?: PathTag[];
 }
 
 export interface ChatBubble {
@@ -304,7 +313,14 @@ export interface ChatThread {
 }
 
 export interface EndingArchetype {
-	id: 'immortal-monk' | 'bootstrapped-legend' | 'degen-survivor' | 'quietly-thriving';
+	id:
+		| 'immortal-monk'
+		| 'bootstrapped-legend'
+		| 'degen-survivor'
+		| 'installment-royalty'
+		| 'algorithm-favorite'
+		| 'grindset-casualty'
+		| 'quietly-thriving';
 	title: string;
 	tagline: string;
 }

@@ -11,7 +11,8 @@ import {
 	type Shoes
 } from '#lib/schemas/onboarding.js';
 import { applyHoursSpent, performWorkGig } from '#lib/sim/bills.js';
-import { BUDGET_PRESETS } from '#lib/sim/deck.js';
+import { BUDGET_PRESETS, NOTIFICATION_MAP } from '#lib/sim/deck.js';
+import { decisionPathTags, recordPath, type PathTag } from '#lib/sim/path.js';
 import {
 	applyDecision,
 	createInitialGameState,
@@ -30,6 +31,7 @@ import {
 import {
 	buyMarketAsset,
 	ensureMarketState,
+	MARKET_ASSET_MAP,
 	sellAllMarketAssets,
 	sellMarketAsset
 } from '#lib/sim/markets.js';
@@ -208,12 +210,25 @@ export function createLocalRun(
 	return { ok: true, data };
 }
 
+/** Tag a successful action's resulting state with choice-path tags (blocked actions stay untagged) */
+function withPath<T extends { state: GameState; blocked?: boolean }>(
+	result: T,
+	tags: readonly PathTag[]
+): T {
+	if (result.blocked || tags.length === 0) return result;
+	return { ...result, state: recordPath(result.state, tags) };
+}
+
 export function applyLocalDecision(
 	current: StoredRunData,
 	cardId: string,
 	action: 'adopt' | 'adopt_paylater' | 'dismiss'
 ): StoredRunData & { note: string } {
-	const result = applyDecision(current.state, cardId, action);
+	const card = NOTIFICATION_MAP.get(cardId);
+	const result = withPath(
+		applyDecision(current.state, cardId, action),
+		card ? decisionPathTags(card, action) : []
+	);
 	const snapshots = result.snapshot
 		? [...current.snapshots, result.snapshot].slice(-80)
 		: current.snapshots;
@@ -289,7 +304,7 @@ export function applyLocalDropHabit(current: StoredRunData, habitId: string): St
 }
 
 export function applyLocalPayDebt(current: StoredRunData, amount: number): StoredRunData {
-	const result = payDownDebt(current.state, amount);
+	const result = withPath(payDownDebt(current.state, amount), ['cash']);
 	const snapshots = [...current.snapshots, result.snapshot].slice(-80);
 	const auditEntry: AuditLogEntry = {
 		id: `audit_${Date.now()}_pay`,
@@ -355,7 +370,10 @@ export function applyLocalShopPurchase(
 	itemId: string,
 	usePayLater = false
 ): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
-	const result = purchaseShopItem(current.state, itemId, usePayLater);
+	const result = withPath(
+		purchaseShopItem(current.state, itemId, usePayLater),
+		usePayLater ? ['leverage'] : []
+	);
 	if (result.blocked) {
 		return {
 			data: current,
@@ -390,7 +408,10 @@ export function applyLocalMarketBuy(
 	assetId: MarketAssetId,
 	usdAmount: number
 ): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
-	const result = buyMarketAsset(current.state, assetId, usdAmount);
+	const result = withPath(
+		buyMarketAsset(current.state, assetId, usdAmount),
+		MARKET_ASSET_MAP.get(assetId)?.kind === 'crypto' ? ['hype'] : []
+	);
 	if (result.blocked) {
 		return { data: current, reaction: result.reaction, note: result.note, blocked: true };
 	}
@@ -512,7 +533,7 @@ export function applyLocalWorkGig(
 	gigId: WorkGigId,
 	perfectBonus = false
 ): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
-	const raw = performWorkGig(current.state, gigId, perfectBonus);
+	const raw = withPath(performWorkGig(current.state, gigId, perfectBonus), ['hustle']);
 	const result = raw.blocked
 		? raw
 		: { ...raw, state: applyHoursSpent(current.state, raw.state) };

@@ -1,4 +1,5 @@
 import { nextRand } from './rng';
+import { recordPath } from './path';
 import { computePortfolioSummary, ensureMarketState } from './markets';
 import type {
 	AchievementId,
@@ -61,6 +62,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 		options: [
 			{
 				id: 'pay-cash',
+				path: ['cash'],
 				label: 'Fix It Cash (-$80)',
 				effectLabel: '-$80 · -3 Stress · +10 XP',
 				cashDelta: -80,
@@ -70,6 +72,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 			},
 			{
 				id: 'pay-in-4',
+				path: ['leverage'],
 				label: 'Pay in 4 (+$90 Debt)',
 				effectLabel: '+$90 PayLater Debt · +6 Stress',
 				debtDelta: 90,
@@ -78,6 +81,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 			},
 			{
 				id: 'diy-fix',
+				path: ['hustle'],
 				label: 'DIY Ribbon Cable Hack',
 				effectLabel: 'Free · -18 Energy · +10 Stress · +20 XP',
 				energyDelta: -18,
@@ -96,6 +100,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 		options: [
 			{
 				id: 'go-trip',
+				path: ['rest'],
 				label: 'Go & Unplug (-$95)',
 				effectLabel: '-$95 · -16 Stress · +8 Health · +8 Energy',
 				cashDelta: -95,
@@ -106,6 +111,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 			},
 			{
 				id: 'send-gift',
+				path: ['cash'],
 				label: 'Send Card & Stay Home (-$20)',
 				effectLabel: '-$20 · +5 Stress',
 				cashDelta: -20,
@@ -123,6 +129,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 		options: [
 			{
 				id: 'bank-it',
+				path: ['cash'],
 				label: 'Deposit Straight to Cash (+$130)',
 				effectLabel: '+$130 Cash · -6 Stress',
 				cashDelta: 130,
@@ -131,6 +138,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 			},
 			{
 				id: 'spa-day',
+				path: ['rest'],
 				label: 'Half Cash, Half Real Massage (+$65)',
 				effectLabel: '+$65 Cash · -14 Stress · +6 Health',
 				cashDelta: 65,
@@ -149,6 +157,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 		options: [
 			{
 				id: 'ship-pro',
+				path: ['hustle'],
 				label: 'Ship Quick Pro Tier (+$145)',
 				effectLabel: '+$145 · -16 Energy · +8 Stress · +28 XP',
 				cashDelta: 145,
@@ -159,6 +168,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 			},
 			{
 				id: 'stay-chill',
+				path: ['rest'],
 				label: 'Log Off & Enjoy the Win (+$45)',
 				effectLabel: '+$45 · -8 Stress · +12 XP',
 				cashDelta: 45,
@@ -177,6 +187,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 		options: [
 			{
 				id: 'clean-self',
+				path: ['hustle'],
 				label: 'Speed-Clean Yourself',
 				effectLabel: '-14 Energy · +4 Health · -4 Stress',
 				energyDelta: -14,
@@ -186,6 +197,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 			},
 			{
 				id: 'hire-help',
+				path: ['rest'],
 				label: 'Book Same-Day Cleaner (-$45)',
 				effectLabel: '-$45 · +4 Energy · -8 Stress',
 				cashDelta: -45,
@@ -204,6 +216,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 		options: [
 			{
 				id: 'accept-rush',
+				path: ['hustle'],
 				label: 'Take Rush Contract (+$165)',
 				effectLabel: '+$165 · -26 Energy · +16 Stress · +32 XP',
 				cashDelta: 165,
@@ -214,6 +227,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 			},
 			{
 				id: 'decline-politely',
+				path: ['rest'],
 				label: 'Protect Your Weekend',
 				effectLabel: '+10 Energy · -10 Stress · +4 Health',
 				energyDelta: 10,
@@ -232,6 +246,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 		options: [
 			{
 				id: 'cook-feast',
+				path: ['rest'],
 				label: 'Cook a Real Feast (Free)',
 				effectLabel: '+11 Health · +10 Energy · -8 Stress',
 				healthDelta: 11,
@@ -241,6 +256,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 			},
 			{
 				id: 'trade-coffee',
+				path: ['rest'],
 				label: 'Thank Her with Coffee (-$12)',
 				effectLabel: '-$12 · +12 Health · -14 Stress',
 				cashDelta: -12,
@@ -259,6 +275,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 		options: [
 			{
 				id: 'go-checkup',
+				path: ['skeptic'],
 				label: 'Do the Checkup (-$55)',
 				effectLabel: '-$55 · +12 Health · -6 Stress',
 				cashDelta: -55,
@@ -268,6 +285,7 @@ export const LIFE_DILEMMAS: LifeEventDilemma[] = [
 			},
 			{
 				id: 'postpone',
+				path: ['hustle'],
 				label: 'Reschedule to Next Month',
 				effectLabel: '-4 Health · +6 Stress',
 				healthDelta: -4,
@@ -340,7 +358,7 @@ export function resolveLifeDilemma(
 	};
 
 	return {
-		state: next,
+		state: recordPath(next, opt.path ?? []),
 		note: `${dilemma.title}: ${opt.label}`,
 		reaction: opt.reaction
 	};

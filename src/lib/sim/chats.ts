@@ -1,5 +1,6 @@
 import { computePortfolioSummary, ensureMarketState } from './markets';
 import { ensureRelationships } from './social';
+import { dominantPath, getPath, recordPath } from './path';
 import { getScenarioStory } from './stories';
 import type {
 	ChatReplyOption,
@@ -43,6 +44,7 @@ export function createInitialChats(state: GameState): ChatThread[] {
 			pendingReplies: [
 				{
 					id: 'r_d1_clapback',
+					path: ['hustle'],
 					label: 'Watch me ship by Day 15.',
 					effectHint: '+8% Project · +3 Stress',
 					followUp: 'Bold talk. See you at the Day 5 checkpoint.',
@@ -51,6 +53,7 @@ export function createInitialChats(state: GameState): ChatThread[] {
 				},
 				{
 					id: 'r_d1_mute',
+					path: ['rest', 'skeptic'],
 					label: 'Muted. Sleep & compound.',
 					effectHint: '-5 Stress · +10% BS X-Ray',
 					followUp: 'Read 08:14. (They immediately posted a 9-part thread about you.)',
@@ -160,6 +163,7 @@ export function triggerDailyChats(state: GameState): GameState {
 			[
 				{
 					id: 'm_d3_walk',
+					path: ['rest'],
 					label: 'Need a calm reset tbh.',
 					effectHint: '-8 Stress · +4 Health · +10 Bond',
 					followUp: 'Step away from screens for 10 mins. You are already outpacing 90% of hustle Twitter.',
@@ -169,6 +173,7 @@ export function triggerDailyChats(state: GameState): GameState {
 				},
 				{
 					id: 'm_d3_sprint',
+					path: ['hustle'],
 					label: 'Hold me accountable to ship!',
 					effectHint: '+10% Project · +8 Bond',
 					followUp: 'Deal. Send me a screenshot by tonight — no excuses!',
@@ -194,6 +199,7 @@ export function triggerDailyChats(state: GameState): GameState {
 				[
 					{
 						id: 'r_a1_humble',
+						path: ['skeptic'],
 						label: 'Consistency > hype.',
 						effectHint: '+12% BS X-Ray · -4 Stress',
 						followUp: 'Whatever. Act 2 launch crunch will humble you.',
@@ -202,6 +208,7 @@ export function triggerDailyChats(state: GameState): GameState {
 					},
 					{
 						id: 'r_a1_push',
+						path: ['hustle'],
 						label: 'Just getting warmed up.',
 						effectHint: '+10% Project · +2 Stress',
 						followUp: 'Alright, see you at Act 2.',
@@ -218,6 +225,7 @@ export function triggerDailyChats(state: GameState): GameState {
 				[
 					{
 						id: 'r_a1_recover',
+						path: ['hustle'],
 						label: 'Locking in today. Watch.',
 						effectHint: '+12% Project · +4 Energy',
 						followUp: 'Prove it by Act 2.',
@@ -226,6 +234,7 @@ export function triggerDailyChats(state: GameState): GameState {
 					},
 					{
 						id: 'r_a1_ignore',
+						path: ['rest'],
 						label: 'Block notifications & breathe.',
 						effectHint: '-7 Stress · +10% BS X-Ray',
 						followUp: 'Silence is loud.',
@@ -246,6 +255,7 @@ export function triggerDailyChats(state: GameState): GameState {
 			[
 				{
 					id: 'k_d7_pass',
+					path: ['cash', 'skeptic'],
 					label: 'Hard pass. Keeping my cash.',
 					effectHint: '+15% BS X-Ray · -4 Stress · +6 Bond',
 					followUp: 'Respect. Honestly it already dropped 40% while I was typing this.',
@@ -255,6 +265,7 @@ export function triggerDailyChats(state: GameState): GameState {
 				},
 				{
 					id: 'k_d7_flip',
+					path: ['hustle'],
 					label: 'Skip crypto — let’s flip gear instead.',
 					effectHint: '+$45 Cash · -6 Energy · +10 Bond',
 					followUp: 'Smart pivot! Sold two vintage keyboards and split +$45 profit.',
@@ -281,6 +292,7 @@ export function triggerDailyChats(state: GameState): GameState {
 				[
 					{
 						id: 'r_a2_finish',
+						path: ['hustle'],
 						label: 'Final stretch to Act 3.',
 						effectHint: '+12% Project · -5 Stress',
 						followUp: 'See you on Demo Day.',
@@ -319,6 +331,7 @@ export function triggerDailyChats(state: GameState): GameState {
 			[
 				{
 					id: 'm_ship_toast',
+					path: ['rest'],
 					label: 'Couldn’t have done it without sleep!',
 					effectHint: '-10 Stress · +6 Health · +12 Bond',
 					followUp: 'Sleep remains undefeated. Proud of you!',
@@ -399,7 +412,7 @@ export function replyToChat(
 	};
 
 	return {
-		state: next,
+		state: recordPath(next, opt.path ?? []),
 		note: `Replied to ${thread.name}: ${opt.effectHint}`,
 		reaction: `“${thread.name}: ${opt.followUp}”`
 	};
@@ -438,6 +451,28 @@ export function computeEndingArchetype(state: GameState): EndingArchetype {
 			id: 'degen-survivor',
 			title: 'MARKET ALCHEMIST',
 			tagline: 'Cleared +$150+ in Stocks & Crypto gains without blowing up your cortisol.'
+		};
+	}
+	const lean = dominantPath(getPath(state));
+	if (lean.money === 'leverage' && state.debt > 0) {
+		return {
+			id: 'installment-royalty',
+			title: 'INSTALLMENT ROYALTY',
+			tagline: 'Won the game in four easy payments. The pastel loan app sends a fruit basket (financed).'
+		};
+	}
+	if (lean.belief === 'hype') {
+		return {
+			id: 'algorithm-favorite',
+			title: "THE ALGORITHM'S FAVORITE",
+			tagline: 'Every ad found you, and you found every ad. Somehow it worked out.'
+		};
+	}
+	if (lean.work === 'hustle' && state.stress > 60) {
+		return {
+			id: 'grindset-casualty',
+			title: 'GRINDSET CASUALTY',
+			tagline: 'You won. Your nervous system is filing for a separate ending.'
 		};
 	}
 	return {

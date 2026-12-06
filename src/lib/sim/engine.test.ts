@@ -11,6 +11,16 @@ import { applyHoursSpent, needWarning } from './bills.js';
 import { dailyPresetFor, localDateKey } from './daily.js';
 import { NOTIFICATION_MAP } from './deck.js';
 import { hashStringToSeed, nextRand } from './rng.js';
+import { computeEndingArchetype } from './chats.js';
+import { LIFE_DILEMMAS, resolveLifeDilemma } from './events.js';
+import {
+	decisionPathTags,
+	dominantPath,
+	getPath,
+	goalVerdict,
+	pathEpilogue,
+	recordPath
+} from './path.js';
 import type { GameState } from './types.js';
 
 function onboarding(
@@ -309,5 +319,62 @@ describe('onboarding choices have effects', () => {
 		const sold = { ...base, bioBackupConsent: true };
 		const kept = { ...base, bioBackupConsent: false };
 		expect(fastForward(sold, 1).state.cash).toBeGreaterThan(fastForward(kept, 1).state.cash);
+	});
+});
+
+describe('choice paths', () => {
+	const grift = [...NOTIFICATION_MAP.values()].find((c) => c.category === 'grift')!;
+	const fundamental = [...NOTIFICATION_MAP.values()].find((c) => c.category === 'fundamental')!;
+
+	it('recordPath counts tags without mutating the previous state', () => {
+		const s = newRun();
+		const next = recordPath(s, ['hustle', 'hustle', 'cash']);
+		expect(getPath(next)).toMatchObject({ hustle: 2, cash: 1, rest: 0 });
+		expect(getPath(s).hustle).toBe(0);
+		expect(recordPath(s, [])).toBe(s);
+	});
+
+	it('feed decisions map to belief and money tags', () => {
+		expect(decisionPathTags(grift, 'dismiss')).toEqual(['skeptic']);
+		expect(decisionPathTags(fundamental, 'dismiss')).toEqual([]);
+		expect(decisionPathTags(grift, 'adopt')).toEqual(['hype']);
+		expect(decisionPathTags(grift, 'adopt_paylater')).toEqual(['hype', 'leverage']);
+		expect(decisionPathTags(fundamental, 'adopt')).toEqual(['skeptic']);
+	});
+
+	it('a side only dominates with 3+ picks and a 2-point lead', () => {
+		const base = { hustle: 0, rest: 0, hype: 0, skeptic: 0, leverage: 0, cash: 0 };
+		expect(dominantPath({ ...base, hustle: 3, rest: 1 }).work).toBe('hustle');
+		expect(dominantPath({ ...base, hustle: 3, rest: 2 }).work).toBeNull();
+		expect(dominantPath({ ...base, hustle: 2 }).work).toBeNull();
+		expect(dominantPath({ ...base, cash: 4, leverage: 1 }).money).toBe('cash');
+	});
+
+	it('dilemma choices record their path tag', () => {
+		const dilemma = LIFE_DILEMMAS.find((d) => d.options.some((o) => o.id === 'pay-in-4'))!;
+		const s = { ...newRun(), activeDilemma: dilemma };
+		expect(getPath(resolveLifeDilemma(s, 'pay-in-4').state).leverage).toBe(1);
+		expect(getPath(resolveLifeDilemma(s, 'pay-cash').state).cash).toBe(1);
+	});
+
+	it('epilogue quotes the run back and the goal is graded', () => {
+		const s = recordPath({ ...newRun(), debt: 120 }, ['leverage', 'leverage', 'leverage', 'leverage']);
+		const lines = pathEpilogue(s);
+		expect(lines).toHaveLength(3);
+		expect(lines[2]).toContain('financed 4 times');
+		expect(goalVerdict(s).met).toBe(false);
+		expect(goalVerdict({ ...s, debt: 0 }).met).toBe(true);
+	});
+
+	it('path-based ending archetypes', () => {
+		const base = { ...newRun(), bioAge: 31 };
+		const leveraged = recordPath({ ...base, debt: 200 }, ['leverage', 'leverage', 'leverage']);
+		expect(computeEndingArchetype(leveraged).id).toBe('installment-royalty');
+		expect(computeEndingArchetype({ ...leveraged, debt: 0 }).id).not.toBe('installment-royalty');
+		const hyped = recordPath(base, ['hype', 'hype', 'hype']);
+		expect(computeEndingArchetype(hyped).id).toBe('algorithm-favorite');
+		const grinder = recordPath({ ...base, stress: 75 }, ['hustle', 'hustle', 'hustle']);
+		expect(computeEndingArchetype(grinder).id).toBe('grindset-casualty');
+		expect(computeEndingArchetype({ ...grinder, stress: 40 }).id).toBe('quietly-thriving');
 	});
 });
