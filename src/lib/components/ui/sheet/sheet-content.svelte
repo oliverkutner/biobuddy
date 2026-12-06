@@ -45,7 +45,7 @@
 				{#snippet child({ props })}
 					<button
 						type="button"
-						class="pixel-btn absolute top-4 right-4 flex size-8 items-center justify-center"
+						class="pixel-btn absolute top-5 right-5 flex size-8 items-center justify-center"
 						{...props}
 					>
 						<PixelIcon name="close" class="size-3.5" />

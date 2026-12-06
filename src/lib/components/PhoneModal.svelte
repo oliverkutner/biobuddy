@@ -1233,7 +1233,9 @@
 		</div>
 
 		<!-- iOS LIQUID-GLASS FLOATING TAB BAR + HOME INDICATOR -->
-		<div class="shrink-0 border-t border-border/20 bg-card/90 px-2.5 pt-2 pb-2 backdrop-blur-md">
+		<div
+			class="shrink-0 border-t border-border/20 bg-card/90 px-2.5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md"
+		>
 			<div
 				class="grid grid-cols-5 gap-1 rounded-2xl border border-border/25 bg-secondary/75 p-1"
 				role="tablist"

@@ -674,12 +674,18 @@
 		jitterX = isStressed ? Math.sin(qTime * 42) * 0.006 : 0;
 
 		// Smooth 60 FPS camera glide between full-room, full-body, and CAS face close-up
+		// Also adapts camera distance on narrow portrait phone viewports so the full room stays framed
 		const cam = camera.current;
 		if (cam) {
 			const headCenterY = 1.56 * body.height;
-			const fullCamZ = hasFurniture ? 4.05 : 3.25;
-			const fullCamY = hasFurniture ? 1.48 : 1.12;
-			const fullTargetY = hasFurniture ? 0.86 : 0.94;
+			const aspect = cam instanceof THREE.PerspectiveCamera ? cam.aspect : 1;
+			const portraitZoomOut =
+				hasFurniture && aspect > 0 && aspect < 0.85
+					? Math.min(2.15, (0.85 - aspect) * 4.2)
+					: 0;
+			const fullCamZ = (hasFurniture ? 4.05 : 3.25) + portraitZoomOut;
+			const fullCamY = (hasFurniture ? 1.48 : 1.12) + portraitZoomOut * 0.16;
+			const fullTargetY = (hasFurniture ? 0.86 : 0.94) + portraitZoomOut * 0.04;
 			const desiredCamZ = cameraMode === 'closeup' ? 1.16 : fullCamZ;
 			const desiredCamY = cameraMode === 'closeup' ? headCenterY + 0.02 : fullCamY;
 			const desiredTargetY = cameraMode === 'closeup' ? headCenterY - 0.02 : fullTargetY;
@@ -724,7 +730,7 @@
 
 <!-- Retro Studio Background & Distance Fog -->
 <T.Color attach="background" args={[roomBgHex]} />
-<T.Fog attach="fog" args={[roomBgHex, 5.5, 13]} />
+<T.Fog attach="fog" args={[roomBgHex, 6.4, 15.5]} />
 
 <!-- Camera + Drag-to-Rotate Turntable OrbitControls -->
 <T.PerspectiveCamera

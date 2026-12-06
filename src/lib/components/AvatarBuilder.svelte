@@ -41,6 +41,7 @@
 
 	interface Props {
 		accountHandle: string;
+		initialPreset?: BudgetPreset;
 		isSubmitting: boolean;
 		serverError: string | null;
 		onBackToAccount: () => void;
@@ -49,6 +50,7 @@
 
 	let {
 		accountHandle,
+		initialPreset = 'broke-intern',
 		isSubmitting,
 		serverError,
 		onBackToAccount,
@@ -80,7 +82,7 @@
 			expression: 'optimistic' as Expression,
 			outfit: 'hoodie' as Outfit,
 			starterItems: ['water-bottle'] as StarterItemId[],
-			budgetPreset: 'broke-intern' as BudgetPreset,
+			budgetPreset: untrack(() => initialPreset),
 			primaryGoal: 'sanity' as PrimaryGoal
 		}
 	});
@@ -329,9 +331,9 @@
 	{/if}
 
 	<Form of={avatarForm} onsubmit={handleSubmit} class="grid items-start gap-4 lg:grid-cols-12">
-		<!-- LEFT / TOP (Mobile & Tablet): LIVE 3D CHARACTER + SCENARIO ROOM -->
-		<div class="pixel-panel flex flex-col gap-3 p-3 lg:sticky lg:top-16 lg:col-span-5">
-			<div class="pixel-inset relative h-[300px] w-full overflow-hidden sm:h-[380px] lg:h-[460px]">
+		<!-- LEFT / TOP (Sticky Compact on Mobile, Full Stage on Desktop): LIVE 3D CHARACTER + SCENARIO ROOM -->
+		<div class="pixel-panel sticky top-14 z-10 flex flex-col gap-2.5 p-2.5 sm:static sm:p-3 lg:sticky lg:top-16 lg:col-span-5">
+			<div class="pixel-inset relative h-[210px] w-full overflow-hidden sm:h-[360px] lg:h-[460px]">
 				<SimsStage3D
 					bodyType={liveBodyType}
 					heightCm={liveHeightCm}

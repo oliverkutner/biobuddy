@@ -17,7 +17,8 @@
 	} from '#lib/local-store.js';
 	import type {
 		AccountPayloadSchema,
-		AvatarBuilderOutput
+		AvatarBuilderOutput,
+		BudgetPreset
 	} from '#lib/schemas/onboarding.js';
 	import type { SaveSlotSummary } from '#lib/sim/types.js';
 	import type { PageProps } from './$types';
@@ -32,6 +33,7 @@
 	let savedSlots = $state<SaveSlotSummary[]>([]);
 
 	let pendingAccount = $state<AccountPayload | null>(null);
+	let pendingPreset = $state<BudgetPreset>('broke-intern');
 	let isSubmittingOnboarding = $state(false);
 	let onboardingError = $state<string | null>(null);
 
@@ -67,6 +69,43 @@
 			onboardingError = null;
 		} else {
 			activeRun = null;
+			storageMode = 'local';
+			pendingAccount = null;
+			onboardingError = null;
+		}
+	}
+
+	function handleInstantPlay(preset: BudgetPreset) {
+		const guestSuffix = Math.floor(100 + Math.random() * 899);
+		const account: AccountPayload = {
+			mode: 'guest',
+			handle: `player_${guestSuffix}`,
+			consentBiologicalBackup: false,
+			consentAlgorithmicNudges: true
+		};
+		const avatar: AvatarBuilderOutput = {
+			displayName: 'Alex',
+			bodyType: 'average',
+			heightCm: 175,
+			muscle: 48,
+			bodyFat: 30,
+			skinTone: 'warm',
+			hairStyle: 'messy',
+			hairColor: 'espresso',
+			expression: 'optimistic',
+			outfit:
+				preset === 'credit-curious'
+					? 'techvest'
+					: preset === 'mid-burnout'
+						? 'linen'
+						: 'hoodie',
+			budgetPreset: preset,
+			starterItems: ['water-bottle', 'notebook'],
+			primaryGoal: 'sanity'
+		};
+		const result = createLocalRun(account, avatar, false);
+		if (result.ok) {
+			activeRun = result.data;
 			storageMode = 'local';
 			pendingAccount = null;
 			onboardingError = null;
@@ -145,6 +184,7 @@
 			{#if pendingAccount}
 				<AvatarBuilder
 					accountHandle={pendingAccount.handle ?? 'guest_subject'}
+					initialPreset={pendingPreset}
 					isSubmitting={isSubmittingOnboarding}
 					serverError={onboardingError}
 					onBackToAccount={() => {
@@ -155,9 +195,11 @@
 				/>
 			{:else}
 				<FruitIdOnboarding
-					onComplete={(account: AccountPayload) => {
+					onComplete={(account: AccountPayload, preset?: BudgetPreset) => {
+						if (preset) pendingPreset = preset;
 						pendingAccount = account;
 					}}
+					onInstantPlay={handleInstantPlay}
 				/>
 			{/if}
 		</main>
