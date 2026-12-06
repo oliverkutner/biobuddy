@@ -266,6 +266,36 @@ export function performWorkGig(
  * Drains Energy, gently shifts Health & Stress based on current condition, and ticks down
  * small ongoing utility/living meter costs so the player actively fulfills needs & earns cash.
  */
+type NeedLevels = Pick<GameState, 'energy' | 'stress' | 'vitality' | 'cash'>;
+
+/** Tells the player what to do the moment a need crosses into the danger zone (null otherwise). */
+export function needWarning(prev: NeedLevels, next: NeedLevels): string | null {
+	if (next.energy < 28 && prev.energy >= 28) {
+		return '“Running on fumes… click the Bed to recharge.”';
+	}
+	if (next.stress > 72 && prev.stress <= 72) {
+		return '“Stress is spiking. Stretch on the Mat or tap the Wall Poster.”';
+	}
+	if (next.vitality < 42 && prev.vitality >= 42) {
+		return '“Feeling run-down. Click the Kitchen for real food.”';
+	}
+	if (next.cash < 25 && prev.cash >= 25) {
+		return '“Cash is getting tight. Work the Desk or check Phone → Work.”';
+	}
+	return null;
+}
+
+/**
+ * Turn-based time: the clock only moves when an action spends hours. Applies the same hourly
+ * needs drain (energy, stress, health, living-cost meter) for exactly the hours spent.
+ */
+export function applyHoursSpent(before: GameState, after: GameState): GameState {
+	const hours = (after.hourOfDay ?? 8) - (before.hourOfDay ?? 8);
+	if (hours <= 0) return after;
+	const tick = applyRealtimeNeedTick({ ...after, hourOfDay: before.hourOfDay }, hours);
+	return { ...tick.state, hourOfDay: after.hourOfDay };
+}
+
 export function applyRealtimeNeedTick(
 	prev: GameState,
 	hoursDelta: number
@@ -304,16 +334,12 @@ export function applyRealtimeNeedTick(
 	const meterCost = round2(schedule.hourlyMeterDrain * hoursDelta);
 	const nextCash = round2(Math.max(0, prev.cash - meterCost));
 
-	let lowNeedThought: string | null = null;
-	if (nextEnergy < 28 && prev.energy >= 28) {
-		lowNeedThought = '“Running on fumes… click the Bed to recharge.”';
-	} else if (nextStress > 72 && prev.stress <= 72) {
-		lowNeedThought = '“Stress is spiking. Stretch on the Mat or tap the Wall Poster.”';
-	} else if (nextVitality < 42 && prev.vitality >= 42) {
-		lowNeedThought = '“Feeling run-down. Click the Kitchen for real food.”';
-	} else if (nextCash < 25 && prev.cash >= 25) {
-		lowNeedThought = '“Cash is getting tight. Work the Desk or check Phone → Work.”';
-	}
+	const lowNeedThought = needWarning(prev, {
+		energy: nextEnergy,
+		stress: nextStress,
+		vitality: nextVitality,
+		cash: nextCash
+	});
 
 	return {
 		state: {

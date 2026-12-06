@@ -8,7 +8,7 @@ import {
 	type HairStyle,
 	type Outfit
 } from '#lib/schemas/onboarding.js';
-import { performWorkGig } from '#lib/sim/bills.js';
+import { applyHoursSpent, performWorkGig } from '#lib/sim/bills.js';
 import { BUDGET_PRESETS } from '#lib/sim/deck.js';
 import {
 	applyDecision,
@@ -315,7 +315,10 @@ export function applyLocalRoomObject(
 	objectId: RoomObjectId,
 	perfectBonus = false
 ): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
-	const result = useRoomObject(current.state, objectId, perfectBonus);
+	const raw = useRoomObject(current.state, objectId, perfectBonus);
+	const result = raw.blocked
+		? raw
+		: { ...raw, state: applyHoursSpent(current.state, raw.state) };
 	if (result.blocked) {
 		return {
 			data: current,
@@ -507,7 +510,10 @@ export function applyLocalWorkGig(
 	gigId: WorkGigId,
 	perfectBonus = false
 ): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
-	const result = performWorkGig(current.state, gigId, perfectBonus);
+	const raw = performWorkGig(current.state, gigId, perfectBonus);
+	const result = raw.blocked
+		? raw
+		: { ...raw, state: applyHoursSpent(current.state, raw.state) };
 	if (result.blocked) {
 		return { data: current, reaction: result.reaction, note: result.note, blocked: true };
 	}
@@ -530,15 +536,6 @@ export function applyLocalWorkGig(
 	};
 	saveLocalRun(next);
 	return { data: next, reaction: result.reaction, note: result.note };
-}
-
-export function persistLocalTickState(current: StoredRunData, nextState: GameState): StoredRunData {
-	const next: StoredRunData = {
-		...current,
-		state: nextState
-	};
-	saveLocalRun(next);
-	return next;
 }
 
 export function applyLocalDilemmaChoice(
@@ -594,7 +591,10 @@ export function applyLocalNpcAction(
 	npcId: NpcId,
 	actionId: 'chat' | 'hangout' | 'perk'
 ): { data: StoredRunData; reaction: string; note: string; blocked?: boolean } {
-	const result = interactWithNpc(current.state, npcId, actionId);
+	const raw = interactWithNpc(current.state, npcId, actionId);
+	const result = raw.blocked
+		? raw
+		: { ...raw, state: applyHoursSpent(current.state, raw.state) };
 	if (result.blocked) {
 		return { data: current, reaction: result.reaction, note: result.note, blocked: true };
 	}

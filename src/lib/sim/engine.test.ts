@@ -6,6 +6,7 @@ import {
 	fastForward,
 	getFeedNotifications
 } from './engine.js';
+import { applyHoursSpent, needWarning } from './bills.js';
 import { dailyPresetFor, localDateKey } from './daily.js';
 import { NOTIFICATION_MAP } from './deck.js';
 import { hashStringToSeed, nextRand } from './rng.js';
@@ -219,5 +220,29 @@ describe('disguised cards', () => {
 			expect(card.looksLike).toBeDefined();
 			expect(card.looksLike).not.toBe(card.category);
 		}
+	});
+});
+
+describe('turn-based hours', () => {
+	it('drains needs only for hours an action spent', () => {
+		const before = { ...newRun(), hourOfDay: 10 };
+		const after = { ...before, hourOfDay: 13 };
+		const spent = applyHoursSpent(before, after);
+		expect(spent.hourOfDay).toBe(13);
+		expect(spent.energy).toBeLessThan(before.energy);
+		expect(applyHoursSpent(before, { ...before })).toEqual(before);
+	});
+
+	it('drains more for more hours spent', () => {
+		const before = { ...newRun(), hourOfDay: 9 };
+		const short = applyHoursSpent(before, { ...before, hourOfDay: 10 });
+		const long = applyHoursSpent(before, { ...before, hourOfDay: 15 });
+		expect(long.energy).toBeLessThan(short.energy);
+	});
+
+	it('warns once when a need crosses its danger line', () => {
+		const base = newRun();
+		expect(needWarning({ ...base, energy: 40 }, { ...base, energy: 20 })).not.toBeNull();
+		expect(needWarning({ ...base, energy: 20 }, { ...base, energy: 18 })).toBeNull();
 	});
 });

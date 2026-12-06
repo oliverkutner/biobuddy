@@ -38,16 +38,15 @@
 		loadMetaProfile,
 		markLocalChatRead,
 		markLocalStoryIntroSeen,
-		persistLocalTickState,
 		syncMetaProfile,
 		updateLocalAvatarStyle
 	} from '#lib/local-store.js';
 	import { retroSfx } from '#lib/retro-sfx.js';
 	import type { Expression, HairColor, HairStyle, Outfit } from '#lib/schemas/onboarding.js';
 	import {
-		applyRealtimeNeedTick,
 		getUpcomingBills,
 		MAX_GIGS_PER_DAY,
+		needWarning,
 		WORK_GIGS
 	} from '#lib/sim/bills.js';
 	import { BUDGET_PRESETS } from '#lib/sim/deck.js';
@@ -134,7 +133,6 @@
 	let day1GuideDismissed = $state(false);
 	let toastExpanded = $state(false);
 	let toastCursor = $state(0);
-	let simSpeed = $state<0 | 1 | 2>(1);
 	let actionTrigger = $state<{ id: RoomObjectId; seq: number } | null>(null);
 	let actionTriggerSeq = 0;
 	let metaProfile = $state<PlayerMetaProfile>({
@@ -166,6 +164,8 @@
 	}
 
 	const currentHour = $derived(game.hourOfDay ?? 8);
+	// Turn-based day: the clock only moves when you act; the day ends at midnight
+	const hoursLeft = $derived(Math.max(0, Math.floor(24 - currentHour)));
 	const currentClock = $derived.by(() => {
 		const wholeHours = Math.floor(currentHour) % 24;
 		const mins = Math.round((currentHour - Math.floor(currentHour)) * 60);
@@ -188,6 +188,10 @@
 		const ds = next.stress - prev.stress;
 		const dc = next.cash - prev.cash;
 		const dd = next.debt - prev.debt;
+
+		// Hours spent drain needs; warn once when a need crosses into the danger zone
+		const warning = needWarning(prev, next);
+		if (warning) setTimeout(() => showThought(warning), 1800);
 
 		if (Math.abs(dv) >= 0.5) {
 			items.push({
@@ -268,11 +272,6 @@
 				}
 			}
 
-			if (e.key === ' ') {
-				e.preventDefault();
-				simSpeed = simSpeed === 0 ? 1 : 0;
-				return;
-			}
 			if (e.key === '?') {
 				shortcutsOpen = !shortcutsOpen;
 				return;
@@ -288,7 +287,6 @@
 			if (phoneOpen || routineSheetOpen || mirrorDialogOpen || shortcutsOpen || storyIntroOpen) return;
 
 			if (key === '1') handleFastForward(1);
-			else if (key === '2') handleFastForward(7);
 			else if (key === 'm') toggleMute();
 			else if (key === 'l') toggleMusic();
 			else if (key === 's') {
@@ -391,43 +389,6 @@
 		ambientAudio.setWeather(game.weather ?? 'sunny');
 	});
 
-	// Real-time living simulation clock: drains energy/health, raises stress, ticks utility meter, and rolls days at midnight
-	$effect(() => {
-		const isPaused =
-			simSpeed === 0 ||
-			phoneOpen ||
-			storyIntroOpen ||
-			endingDialogOpen ||
-			auditDialogOpen ||
-			dailyRecapOpen ||
-			inspectDialogOpen ||
-			mirrorDialogOpen ||
-			shortcutsOpen ||
-			routineSheetOpen ||
-			skillModalOpen ||
-			receiptOpen ||
-			Boolean(game.activeDilemma) ||
-			busyAction !== null ||
-			game.status !== 'active';
-
-		if (isPaused) return;
-
-		const intervalMs = simSpeed === 2 ? 1100 : 2200;
-		const timer = setInterval(() => {
-			const tick = applyRealtimeNeedTick(game, 0.25);
-			game = tick.state;
-			persistLocalTickState({ state: game, snapshots, audits, feed }, tick.state);
-			if (tick.lowNeedThought && !reactionThought) {
-				showThought(tick.lowNeedThought, 4200);
-			}
-			if (tick.rolledMidnight) {
-				handleFastForward(1, true);
-			}
-		}, intervalMs);
-
-		return () => clearInterval(timer);
-	});
-
 	const gearTags = $derived<VisualGearTag[]>(
 		game.activeHabits
 			.map((h) => h.visualTag)
@@ -510,9 +471,6 @@
 
 	const hoveredRoomBuff = $derived(hoveredRoomMeta ? getRoomBuffBadge(hoveredRoomMeta.id) : null);
 
-	function cycleSimSpeed() {
-		simSpeed = simSpeed === 1 ? 2 : simSpeed === 2 ? 0 : 1;
-	}
 
 	function formatSigned(val: number, prefix = '', decimals = 1): string {
 		const sign = val > 0 ? '+' : val < 0 ? '-' : '';
@@ -1122,10 +1080,8 @@
 	>
 		<!-- Row 1 (Single Compact 32px Line): Time/Speed (Left) · Cash & Goal Drawer Toggle (Right) -->
 		<div class="flex min-h-8 items-center justify-between gap-2">
-			<button
-				type="button"
-				onclick={cycleSimSpeed}
-				aria-label={`Time ${currentClock}, Day ${game.day}, speed ${simSpeed === 0 ? 'paused' : `${simSpeed}x`}. Tap to change speed.`}
+			<div
+				aria-label={`Time ${currentClock}, Day ${game.day}, ${hoursLeft} hours left today`}
 				class="flex min-h-8 items-center gap-1.5 text-left"
 			>
 				<PixelIcon
@@ -1137,17 +1093,12 @@
 				<span
 					class={cn(
 						'metric-num flex items-center gap-0.5 border border-border/80 px-1 py-0.5 text-[9px] leading-none uppercase',
-						simSpeed === 0
-							? 'bg-system-red text-white'
-							: simSpeed === 2
-								? 'bg-primary text-white'
-								: 'bg-secondary text-foreground'
+						hoursLeft <= 3 ? 'bg-system-red text-white' : 'bg-secondary text-foreground'
 					)}
 				>
-					<PixelIcon name={simSpeed === 0 ? 'pause' : 'play'} class="size-2.5" />
-					{simSpeed === 0 ? 'II' : `${simSpeed}x`}
+					{hoursLeft}h left
 				</span>
-			</button>
+			</div>
 
 			<div class="flex items-center gap-2">
 				<button
@@ -1381,9 +1332,9 @@
 
 	<!-- TOP-LEFT HUD (Desktop & Tablet): TWO PIXEL-ALIGNED 268px MODULAR HUD CARDS -->
 	<div class="absolute top-4 left-4 z-20 hidden w-[268px] flex-col gap-2 sm:flex">
-		<!-- CARD 1: CLOCK, INLINE SPEED SEGMENTED CONTROL, WEATHER BONUS & DAY ADVANCE -->
+		<!-- CARD 1: CLOCK, HOURS LEFT, WEATHER BONUS & END DAY -->
 		<div class="pixel-panel flex flex-col">
-			<!-- Top Row: Time + Date (Left) · Inline [II | 1x | 2x] Speed Selector (Right) -->
+			<!-- Top Row: Time + Date (Left) · Hours left today (Right) -->
 			<div class="flex items-center justify-between gap-2 px-3 py-2">
 				<div class="flex items-center gap-2">
 					<PixelIcon
@@ -1400,55 +1351,16 @@
 					</div>
 				</div>
 
-				<!-- Crisp Inline Segmented Speed Control -->
-				<div
-					role="group"
-					aria-label="Simulation speed"
-					class="flex items-center border border-border bg-secondary/70 p-0.5"
+				<!-- Turn-based day: hours remain until midnight; every action spends some -->
+				<span
+					title="The clock only moves when you act. Each action spends hours."
+					class={cn(
+						'metric-num border border-border px-1.5 py-1 text-[10px] uppercase',
+						hoursLeft <= 3 ? 'bg-system-red text-white' : 'bg-secondary/70 text-foreground'
+					)}
 				>
-					<button
-						type="button"
-						aria-label="Pause simulation"
-						aria-pressed={simSpeed === 0}
-						onclick={() => (simSpeed = 0)}
-						class={cn(
-							'flex h-6 w-7 items-center justify-center text-[10px] uppercase transition-colors',
-							simSpeed === 0
-								? 'bg-system-red text-white'
-								: 'text-muted-foreground hover:text-foreground'
-						)}
-					>
-						<PixelIcon name="pause" class="size-3" />
-					</button>
-					<button
-						type="button"
-						aria-label="Normal 1x speed"
-						aria-pressed={simSpeed === 1}
-						onclick={() => (simSpeed = 1)}
-						class={cn(
-							'metric-num flex h-6 w-7 items-center justify-center text-[10px] uppercase transition-colors',
-							simSpeed === 1
-								? 'bg-primary text-white'
-								: 'text-muted-foreground hover:text-foreground'
-						)}
-					>
-						1x
-					</button>
-					<button
-						type="button"
-						aria-label="Fast 2x speed"
-						aria-pressed={simSpeed === 2}
-						onclick={() => (simSpeed = 2)}
-						class={cn(
-							'metric-num flex h-6 w-7 items-center justify-center text-[10px] uppercase transition-colors',
-							simSpeed === 2
-								? 'bg-primary text-white'
-								: 'text-muted-foreground hover:text-foreground'
-						)}
-					>
-						2x
-					</button>
-				</div>
+					{hoursLeft}h left
+				</span>
 			</div>
 
 			<!-- Condition Strip: Weather + High-Contrast Active Window Bonus -->
@@ -1475,15 +1387,15 @@
 				</span>
 			</div>
 
-			<!-- Focused Action Footer: Primary Next Day / Sleep + Secondary +7 Days -->
-			<div class="grid grid-cols-3 gap-1.5 px-2.5 pt-1 pb-2">
+			<!-- Focused Action Footer: one primary End Day / Sleep action -->
+			<div class="grid grid-cols-1 gap-1.5 px-2.5 pt-1 pb-2">
 				{#if currentHour >= 19}
 					<button
 						type="button"
 						disabled={busyAction !== null}
 						title={currentHour < 23 ? 'Sleep early for -0.25y Deep Sleep Bio-Age bonus!' : 'Sleep to start tomorrow'}
 						onclick={() => handleSleepNight()}
-						class="pixel-btn-blue metric-num col-span-2 flex min-h-8 items-center justify-center gap-1.5 px-2 text-[10px] uppercase disabled:opacity-45"
+						class="pixel-btn-blue metric-num flex min-h-8 items-center justify-center gap-1.5 px-2 text-[10px] uppercase disabled:opacity-45"
 					>
 						<PixelIcon name="moon" class="size-3.5" />
 						{currentHour < 23 ? 'Sleep -0.25y' : 'Sleep'}
@@ -1493,7 +1405,7 @@
 						type="button"
 						disabled={busyAction !== null}
 						onclick={() => handleFastForward(1)}
-						class="pixel-btn-blue metric-num col-span-2 flex min-h-8 items-center justify-center gap-1 px-2 text-[11px] uppercase disabled:opacity-45"
+						class="pixel-btn-blue metric-num flex min-h-8 items-center justify-center gap-1 px-2 text-[11px] uppercase disabled:opacity-45"
 					>
 						{#if busyAction === 'ff:1'}
 							<Spinner class="size-3" />
@@ -1501,17 +1413,6 @@
 						Next Day
 					</button>
 				{/if}
-				<button
-					type="button"
-					disabled={busyAction !== null}
-					onclick={() => handleFastForward(7)}
-					class="pixel-btn metric-num flex min-h-8 items-center justify-center gap-1 px-1.5 text-[10px] uppercase disabled:opacity-45"
-				>
-					{#if busyAction === 'ff:7'}
-						<Spinner class="size-3" />
-					{/if}
-					+7 Days
-				</button>
 			</div>
 		</div>
 
@@ -2273,18 +2174,7 @@
 						{isDark ? 'Light' : 'Dark'}
 					</button>
 				</div>
-				<div class="grid grid-cols-2 gap-1.5">
-					<button
-						type="button"
-						disabled={busyAction !== null}
-						onclick={() => {
-							mobileMenuOpen = false;
-							handleFastForward(7);
-						}}
-						class="pixel-btn metric-num flex min-h-11 items-center justify-center gap-1.5 text-[11px] uppercase disabled:opacity-45"
-					>
-						+1 Week
-					</button>
+				<div class="grid grid-cols-1 gap-1.5">
 					<button
 						type="button"
 						disabled={busyAction !== null}
@@ -3077,10 +2967,9 @@
 
 		<div class="pixel-inset flex flex-col gap-1.5 p-3 text-xs">
 			{#each [
-				['Space', 'Pause / Resume live clock'],
 				['P', 'Open / Close Phone (Work, Shop, Invest, Stats, Log)'],
 				['S', 'Open Protocol Stack Cupboard'],
-				['1 / 2', 'Skip +1 Day / +7 Days'],
+				['1', 'End the day (sleep)'],
 				['A / D', 'Try / Skip active alert'],
 				['L', 'Toggle cozy Lo-Fi & Rain music'],
 				['M', 'Mute / Unmute retro SFX'],
