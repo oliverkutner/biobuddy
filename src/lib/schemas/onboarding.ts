@@ -120,12 +120,7 @@ export const AccountPayloadSchema = v.variant('mode', [
 	v.object({
 		mode: v.literal('guest'),
 		handle: v.optional(
-			v.pipe(
-				v.string(),
-				v.trim(),
-				v.minLength(2),
-				v.maxLength(24)
-			),
+			v.pipe(v.string(), v.trim(), v.minLength(2), v.maxLength(24)),
 			'guest_subject'
 		),
 		consentBiologicalBackup: v.optional(v.boolean(), false),
@@ -137,26 +132,6 @@ export const CompleteOnboardingSchema = v.object({
 	account: AccountPayloadSchema,
 	avatar: AvatarBuilderSchema
 });
-
-export const DecisionPayloadSchema = v.object({
-	cardId: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(64)),
-	action: v.picklist(['adopt', 'adopt_paylater', 'dismiss'])
-});
-
-export const FastForwardPayloadSchema = v.object({
-	days: v.picklist([1, 7, 30, 180])
-});
-
-export const ManageRunPayloadSchema = v.variant('kind', [
-	v.object({
-		kind: v.literal('drop_habit'),
-		habitId: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(64))
-	}),
-	v.object({
-		kind: v.literal('pay_debt'),
-		amount: v.pipe(v.number(), v.finite(), v.minValue(10, 'Minimum payment is $10.'))
-	})
-]);
 
 export type BodyType = v.InferOutput<typeof BodyTypeSchema>;
 export type SkinTone = v.InferOutput<typeof SkinToneSchema>;
@@ -173,6 +148,3 @@ export type FruitIdSignupOutput = v.InferOutput<typeof FruitIdSignupSchema>;
 export type AvatarBuilderInput = v.InferInput<typeof AvatarBuilderSchema>;
 export type AvatarBuilderOutput = v.InferOutput<typeof AvatarBuilderSchema>;
 export type CompleteOnboardingOutput = v.InferOutput<typeof CompleteOnboardingSchema>;
-export type DecisionPayload = v.InferOutput<typeof DecisionPayloadSchema>;
-export type FastForwardPayload = v.InferOutput<typeof FastForwardPayloadSchema>;
-export type ManageRunPayload = v.InferOutput<typeof ManageRunPayloadSchema>;

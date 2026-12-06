@@ -48,7 +48,6 @@
 		applyRealtimeNeedTick,
 		getUpcomingBills,
 		MAX_GIGS_PER_DAY,
-		performWorkGig,
 		WORK_GIGS
 	} from '#lib/sim/bills.js';
 	import { BUDGET_PRESETS } from '#lib/sim/deck.js';
@@ -56,24 +55,16 @@
 		computeDailyLivingSavings,
 		computeDailyRecurringCost,
 		getRoomObjectsForPreset,
-		purchaseShopItem,
-		useRoomObject
 	} from '#lib/sim/engine.js';
-	import { resolveLifeDilemma } from '#lib/sim/events.js';
 	import {
-		buyMarketAsset,
 		computePortfolioSummary,
 		ensureMarketState,
-		sellAllMarketAssets,
-		sellMarketAsset
 	} from '#lib/sim/markets.js';
 	import {
 		computeEndingArchetype,
 		countUnreadChats,
-		markChatThreadRead,
-		replyToChat
 	} from '#lib/sim/chats.js';
-	import { interactWithNpc, WEATHER_META } from '#lib/sim/social.js';
+	import { WEATHER_META } from '#lib/sim/social.js';
 	import { evaluateStoryProgress, getTimeWindowBuff } from '#lib/sim/stories.js';
 	import type {
 		AuditLogEntry,
@@ -100,10 +91,9 @@
 		initialSnapshots: TelemetryPoint[];
 		initialAudits: AuditLogEntry[];
 		initialFeed: NotificationCard[];
-		storageMode?: 'local' | 'cloud';
 		activeSlot?: 1 | 2 | 3;
 		onSwitchSlot?: (slot: 1 | 2 | 3) => void;
-		onResetRun: () => Promise<void>;
+		onResetRun: () => void;
 	}
 
 	let {
@@ -111,7 +101,6 @@
 		initialSnapshots,
 		initialAudits,
 		initialFeed,
-		storageMode = 'local',
 		activeSlot = 1,
 		onSwitchSlot,
 		onResetRun
@@ -298,15 +287,15 @@
 			}
 			if (phoneOpen || routineSheetOpen || mirrorDialogOpen || shortcutsOpen || storyIntroOpen) return;
 
-			if (key === '1') void handleFastForward(1);
-			else if (key === '2') void handleFastForward(7);
+			if (key === '1') handleFastForward(1);
+			else if (key === '2') handleFastForward(7);
 			else if (key === 'm') toggleMute();
 			else if (key === 'l') toggleMusic();
 			else if (key === 's') {
 				retroSfx.playRoomObject('shelf');
 				routineSheetOpen = true;
-			} else if (key === 'a' && activeToast) void handleDecision(activeToast.id, 'adopt');
-			else if (key === 'd' && activeToast) void handleDecision(activeToast.id, 'dismiss');
+			} else if (key === 'a' && activeToast) handleDecision(activeToast.id, 'adopt');
+			else if (key === 'd' && activeToast) handleDecision(activeToast.id, 'dismiss');
 		};
 		window.addEventListener('keydown', handleKeyDown);
 		return () => {
@@ -381,12 +370,8 @@
 	function handleBeginStory() {
 		storyIntroOpen = false;
 		if (!game.storyIntroSeen) {
-			if (storageMode === 'local') {
-				const next = markLocalStoryIntroSeen({ state: game, snapshots, audits, feed });
-				game = next.state;
-			} else {
-				game = { ...game, storyIntroSeen: true };
-			}
+			const next = markLocalStoryIntroSeen({ state: game, snapshots, audits, feed });
+			game = next.state;
 			showThought('“New chapter started. Better watch my energy and upcoming bills.”', 4200);
 		}
 	}
@@ -431,14 +416,12 @@
 		const timer = setInterval(() => {
 			const tick = applyRealtimeNeedTick(game, 0.25);
 			game = tick.state;
-			if (storageMode === 'local') {
-				persistLocalTickState({ state: game, snapshots, audits, feed }, tick.state);
-			}
+			persistLocalTickState({ state: game, snapshots, audits, feed }, tick.state);
 			if (tick.lowNeedThought && !reactionThought) {
 				showThought(tick.lowNeedThought, 4200);
 			}
 			if (tick.rolledMidnight) {
-				void handleFastForward(1, true);
+				handleFastForward(1, true);
 			}
 		}, intervalMs);
 
@@ -541,7 +524,7 @@
 		return `${sign}$${Math.abs(val).toFixed(2)}`;
 	}
 
-	async function handleDecision(
+	function handleDecision(
 		cardId: string,
 		action: 'adopt' | 'adopt_paylater' | 'dismiss'
 	) {
@@ -549,52 +532,26 @@
 		errorText = null;
 		const prev = game;
 		try {
-			if (storageMode === 'local') {
-				const next = applyLocalDecision(
-					{ state: game, snapshots, audits, feed },
-					cardId,
-					action
-				);
-				if (action === 'dismiss') {
-					retroSfx.playDismiss();
-					showThought('“Skipped. Keeping my sanity and my wallet.”', 3000);
-				} else if (action === 'adopt_paylater') {
-					retroSfx.playAdopt();
-					showThought('“Split into 4 payments! Future me will handle it.”', 3400);
-				} else {
-					retroSfx.playAdopt();
-					showThought('“Added to my daily routine.”', 3000);
-				}
-				spawnPopups(prev, next.state);
-				game = next.state;
-				snapshots = next.snapshots;
-				audits = next.audits;
-				feed = next.feed;
-				toastCursor = 0;
-				return;
+			const next = applyLocalDecision(
+				{ state: game, snapshots, audits, feed },
+				cardId,
+				action
+			);
+			if (action === 'dismiss') {
+				retroSfx.playDismiss();
+				showThought('“Skipped. Keeping my sanity and my wallet.”', 3000);
+			} else if (action === 'adopt_paylater') {
+				retroSfx.playAdopt();
+				showThought('“Split into 4 payments! Future me will handle it.”', 3400);
+			} else {
+				retroSfx.playAdopt();
+				showThought('“Added to my daily routine.”', 3000);
 			}
-			const res = await fetch('/api/sim/decide', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ cardId, action })
-			});
-			const data = await res.json<{
-				error?: string;
-				state?: GameState;
-				snapshots?: TelemetryPoint[];
-				audits?: AuditLogEntry[];
-				feed?: NotificationCard[];
-				note?: string;
-			}>();
-			if (!res.ok || !data.state) {
-				errorText = data.error ?? 'Action failed.';
-				return;
-			}
-			spawnPopups(prev, data.state);
-			game = data.state;
-			snapshots = data.snapshots ?? snapshots;
-			audits = data.audits ?? audits;
-			feed = data.feed ?? feed;
+			spawnPopups(prev, next.state);
+			game = next.state;
+			snapshots = next.snapshots;
+			audits = next.audits;
+			feed = next.feed;
 			toastCursor = 0;
 		} catch (err) {
 			errorText = err instanceof Error ? err.message : 'Connection error.';
@@ -603,72 +560,40 @@
 		}
 	}
 
-	async function handleFastForward(days: 1 | 7 | 30 | 180, silentMidnight = false) {
+	function handleFastForward(days: 1 | 7 | 30 | 180, silentMidnight = false) {
 		busyAction = `ff:${days}`;
 		errorText = null;
 		const prev = game;
 		try {
-			if (storageMode === 'local') {
-				const { data: next, audit } = applyLocalFastForward(
-					{ state: game, snapshots, audits, feed },
-					days
-				);
-				if (!silentMidnight) retroSfx.playFastForward();
-				spawnPopups(prev, next.state);
-				game = next.state;
-				snapshots = next.snapshots;
-				audits = next.audits;
-				feed = next.feed;
-				toastCursor = 0;
-				activeAuditModal = audit;
-				if (days >= 7) {
-					auditDialogOpen = true;
-				} else if (
-					next.state.lastDailyRecap &&
-					next.state.status === 'active' &&
-					!next.state.activeDilemma
-				) {
-					activeDailyRecap = next.state.lastDailyRecap;
-					dailyRecapOpen = true;
-				} else {
-					const billFinding = audit.findings.find((f) => f.includes('Auto-paid'));
-					showThought(
-						billFinding
-							? `“Day ${next.state.day} — ${billFinding}”`
-							: `“Good morning! Day ${next.state.day} has started.”`,
-						3600
-					);
-				}
-				return;
-			}
-			const res = await fetch('/api/sim/fast-forward', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ days })
-			});
-			const data = await res.json<{
-				error?: string;
-				state?: GameState;
-				snapshots?: TelemetryPoint[];
-				audits?: AuditLogEntry[];
-				feed?: NotificationCard[];
-				audit?: ExecutiveAudit;
-			}>();
-			if (!res.ok || !data.state) {
-				errorText = data.error ?? 'Fast-forward failed.';
-				return;
-			}
-			spawnPopups(prev, data.state);
-			game = data.state;
-			snapshots = data.snapshots ?? snapshots;
-			audits = data.audits ?? audits;
-			feed = data.feed ?? feed;
+			const { data: next, audit } = applyLocalFastForward(
+				{ state: game, snapshots, audits, feed },
+				days
+			);
+			if (!silentMidnight) retroSfx.playFastForward();
+			spawnPopups(prev, next.state);
+			game = next.state;
+			snapshots = next.snapshots;
+			audits = next.audits;
+			feed = next.feed;
 			toastCursor = 0;
-			if (data.audit) {
-				activeAuditModal = data.audit;
-				if (days >= 7) {
-					auditDialogOpen = true;
-				}
+			activeAuditModal = audit;
+			if (days >= 7) {
+				auditDialogOpen = true;
+			} else if (
+				next.state.lastDailyRecap &&
+				next.state.status === 'active' &&
+				!next.state.activeDilemma
+			) {
+				activeDailyRecap = next.state.lastDailyRecap;
+				dailyRecapOpen = true;
+			} else {
+				const billFinding = audit.findings.find((f) => f.includes('Auto-paid'));
+				showThought(
+					billFinding
+						? `“Day ${next.state.day} — ${billFinding}”`
+						: `“Good morning! Day ${next.state.day} has started.”`,
+					3600
+				);
 			}
 		} catch (err) {
 			errorText = err instanceof Error ? err.message : 'Connection error.';
@@ -677,41 +602,17 @@
 		}
 	}
 
-	async function handleDropHabit(habitId: string) {
+	function handleDropHabit(habitId: string) {
 		busyAction = `drop:${habitId}`;
 		errorText = null;
 		const prev = game;
 		try {
-			if (storageMode === 'local') {
-				const next = applyLocalDropHabit({ state: game, snapshots, audits, feed }, habitId);
-				spawnPopups(prev, next.state);
-				game = next.state;
-				snapshots = next.snapshots;
-				audits = next.audits;
-				feed = next.feed;
-				return;
-			}
-			const res = await fetch('/api/sim/manage', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ kind: 'drop_habit', habitId })
-			});
-			const data = await res.json<{
-				error?: string;
-				state?: GameState;
-				snapshots?: TelemetryPoint[];
-				audits?: AuditLogEntry[];
-				feed?: NotificationCard[];
-			}>();
-			if (!res.ok || !data.state) {
-				errorText = data.error ?? 'Could not drop habit.';
-				return;
-			}
-			spawnPopups(prev, data.state);
-			game = data.state;
-			snapshots = data.snapshots ?? snapshots;
-			audits = data.audits ?? audits;
-			feed = data.feed ?? feed;
+			const next = applyLocalDropHabit({ state: game, snapshots, audits, feed }, habitId);
+			spawnPopups(prev, next.state);
+			game = next.state;
+			snapshots = next.snapshots;
+			audits = next.audits;
+			feed = next.feed;
 		} catch (err) {
 			errorText = err instanceof Error ? err.message : 'Could not drop habit.';
 		} finally {
@@ -719,41 +620,17 @@
 		}
 	}
 
-	async function handlePayDebt(amount: number) {
+	function handlePayDebt(amount: number) {
 		busyAction = `pay:${amount}`;
 		errorText = null;
 		const prev = game;
 		try {
-			if (storageMode === 'local') {
-				const next = applyLocalPayDebt({ state: game, snapshots, audits, feed }, amount);
-				spawnPopups(prev, next.state);
-				game = next.state;
-				snapshots = next.snapshots;
-				audits = next.audits;
-				feed = next.feed;
-				return;
-			}
-			const res = await fetch('/api/sim/manage', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ kind: 'pay_debt', amount })
-			});
-			const data = await res.json<{
-				error?: string;
-				state?: GameState;
-				snapshots?: TelemetryPoint[];
-				audits?: AuditLogEntry[];
-				feed?: NotificationCard[];
-			}>();
-			if (!res.ok || !data.state) {
-				errorText = data.error ?? 'Payment failed.';
-				return;
-			}
-			spawnPopups(prev, data.state);
-			game = data.state;
-			snapshots = data.snapshots ?? snapshots;
-			audits = data.audits ?? audits;
-			feed = data.feed ?? feed;
+			const next = applyLocalPayDebt({ state: game, snapshots, audits, feed }, amount);
+			spawnPopups(prev, next.state);
+			game = next.state;
+			snapshots = next.snapshots;
+			audits = next.audits;
+			feed = next.feed;
 		} catch (err) {
 			errorText = err instanceof Error ? err.message : 'Payment failed.';
 		} finally {
@@ -786,27 +663,17 @@
 
 		let reaction: string;
 		let wasBlocked: boolean;
-		if (storageMode === 'local') {
-			const res = applyLocalRoomObject(
-				{ state: game, snapshots, audits, feed },
-				objectId,
-				perfectBonus
-			);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.data.state);
-				game = res.data.state;
-				audits = res.data.audits;
-			}
-		} else {
-			const res = useRoomObject(game, objectId, perfectBonus);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.state);
-				game = res.state;
-			}
+		const res = applyLocalRoomObject(
+			{ state: game, snapshots, audits, feed },
+			objectId,
+			perfectBonus
+		);
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
 		}
 
 		if (wasBlocked) retroSfx.playBlocked();
@@ -852,11 +719,11 @@
 		}
 	}
 
-	async function handleInspectDecide(
+	function handleInspectDecide(
 		cardId: string,
 		action: 'adopt' | 'adopt_paylater' | 'dismiss'
 	) {
-		await handleDecision(cardId, action);
+		handleDecision(cardId, action);
 		if (feed.length === 0) {
 			inspectDialogOpen = false;
 		} else {
@@ -935,27 +802,17 @@
 
 		let reaction: string;
 		let wasBlocked: boolean;
-		if (storageMode === 'local') {
-			const res = applyLocalShopPurchase(
-				{ state: game, snapshots, audits, feed },
-				itemId,
-				usePayLater
-			);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.data.state);
-				game = res.data.state;
-				audits = res.data.audits;
-			}
-		} else {
-			const res = purchaseShopItem(game, itemId, usePayLater);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.state);
-				game = res.state;
-			}
+		const res = applyLocalShopPurchase(
+			{ state: game, snapshots, audits, feed },
+			itemId,
+			usePayLater
+		);
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
 		}
 
 		if (wasBlocked) retroSfx.playBlocked();
@@ -975,23 +832,13 @@
 
 		let reaction: string;
 		let wasBlocked: boolean;
-		if (storageMode === 'local') {
-			const res = applyLocalMarketBuy({ state: game, snapshots, audits, feed }, assetId, usdAmount);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.data.state);
-				game = res.data.state;
-				audits = res.data.audits;
-			}
-		} else {
-			const res = buyMarketAsset(game, assetId, usdAmount);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.state);
-				game = res.state;
-			}
+		const res = applyLocalMarketBuy({ state: game, snapshots, audits, feed }, assetId, usdAmount);
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
 		}
 
 		if (wasBlocked) retroSfx.playBlocked();
@@ -1012,25 +859,14 @@
 		let reaction: string;
 		let wasBlocked: boolean;
 		let realizedPnl: number;
-		if (storageMode === 'local') {
-			const res = applyLocalMarketSell({ state: game, snapshots, audits, feed }, assetId, fraction);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			realizedPnl = res.realizedPnl;
-			if (!res.blocked) {
-				spawnPopups(prev, res.data.state);
-				game = res.data.state;
-				audits = res.data.audits;
-			}
-		} else {
-			const res = sellMarketAsset(game, assetId, fraction);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			realizedPnl = res.realizedPnl;
-			if (!res.blocked) {
-				spawnPopups(prev, res.state);
-				game = res.state;
-			}
+		const res = applyLocalMarketSell({ state: game, snapshots, audits, feed }, assetId, fraction);
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		realizedPnl = res.realizedPnl;
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
 		}
 
 		if (wasBlocked) retroSfx.playBlocked();
@@ -1052,25 +888,14 @@
 		let reaction: string;
 		let wasBlocked: boolean;
 		let realizedPnl: number;
-		if (storageMode === 'local') {
-			const res = applyLocalMarketSellAll({ state: game, snapshots, audits, feed });
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			realizedPnl = res.realizedPnl;
-			if (!res.blocked) {
-				spawnPopups(prev, res.data.state);
-				game = res.data.state;
-				audits = res.data.audits;
-			}
-		} else {
-			const res = sellAllMarketAssets(game);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			realizedPnl = res.realizedPnl;
-			if (!res.blocked) {
-				spawnPopups(prev, res.state);
-				game = res.state;
-			}
+		const res = applyLocalMarketSellAll({ state: game, snapshots, audits, feed });
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		realizedPnl = res.realizedPnl;
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
 		}
 
 		if (wasBlocked) retroSfx.playBlocked();
@@ -1085,23 +910,13 @@
 
 		let reaction: string;
 		let wasBlocked: boolean;
-		if (storageMode === 'local') {
-			const res = applyLocalWorkGig({ state: game, snapshots, audits, feed }, gigId, perfectBonus);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.data.state);
-				game = res.data.state;
-				audits = res.data.audits;
-			}
-		} else {
-			const res = performWorkGig(game, gigId, perfectBonus);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.state);
-				game = res.state;
-			}
+		const res = applyLocalWorkGig({ state: game, snapshots, audits, feed }, gigId, perfectBonus);
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
 		}
 
 		if (wasBlocked) retroSfx.playBlocked();
@@ -1139,23 +954,13 @@
 
 		let reaction: string;
 		let wasBlocked: boolean;
-		if (storageMode === 'local') {
-			const res = applyLocalNpcAction({ state: game, snapshots, audits, feed }, npcId, actionId);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.data.state);
-				game = res.data.state;
-				audits = res.data.audits;
-			}
-		} else {
-			const res = interactWithNpc(game, npcId, actionId);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.state);
-				game = res.state;
-			}
+		const res = applyLocalNpcAction({ state: game, snapshots, audits, feed }, npcId, actionId);
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
 		}
 
 		if (wasBlocked) retroSfx.playBlocked();
@@ -1172,23 +977,13 @@
 
 		let reaction: string;
 		let wasBlocked: boolean;
-		if (storageMode === 'local') {
-			const res = applyLocalChatReply({ state: game, snapshots, audits, feed }, threadId, replyId);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.data.state);
-				game = res.data.state;
-				audits = res.data.audits;
-			}
-		} else {
-			const res = replyToChat(game, threadId, replyId);
-			reaction = res.reaction;
-			wasBlocked = Boolean(res.blocked);
-			if (!res.blocked) {
-				spawnPopups(prev, res.state);
-				game = res.state;
-			}
+		const res = applyLocalChatReply({ state: game, snapshots, audits, feed }, threadId, replyId);
+		reaction = res.reaction;
+		wasBlocked = Boolean(res.blocked);
+		if (!res.blocked) {
+			spawnPopups(prev, res.data.state);
+			game = res.data.state;
+			audits = res.data.audits;
 		}
 
 		if (wasBlocked) retroSfx.playBlocked();
@@ -1198,21 +993,17 @@
 	}
 
 	function handleChatRead(threadId: ChatSenderId) {
-		if (storageMode === 'local') {
-			const next = markLocalChatRead({ state: game, snapshots, audits, feed }, threadId);
-			game = next.state;
-		} else {
-			game = markChatThreadRead(game, threadId);
-		}
+		const next = markLocalChatRead({ state: game, snapshots, audits, feed }, threadId);
+		game = next.state;
 	}
 
-	async function handleSleepNight() {
+	function handleSleepNight() {
 		if (busyAction !== null) return;
 		if (currentHour < 23) {
 			// Early bedtime Deep Sleep Bio-Age bonus!
 			game = { ...game, bioAge: Math.max(18, Math.round(((game.bioAge ?? 30) - 0.25) * 10) / 10) };
 		}
-		await handleFastForward(1);
+		handleFastForward(1);
 	}
 
 	function handleQuickRoomAction(objectId: RoomObjectId) {
@@ -1224,16 +1015,10 @@
 		if (!game.activeDilemma || busyAction !== null) return;
 		const prev = game;
 		let reaction: string;
-		if (storageMode === 'local') {
-			const res = applyLocalDilemmaChoice({ state: game, snapshots, audits, feed }, optionId);
-			game = res.data.state;
-			audits = res.data.audits;
-			reaction = res.reaction;
-		} else {
-			const res = resolveLifeDilemma(game, optionId);
-			game = res.state;
-			reaction = res.reaction;
-		}
+		const res = applyLocalDilemmaChoice({ state: game, snapshots, audits, feed }, optionId);
+		game = res.data.state;
+		audits = res.data.audits;
+		reaction = res.reaction;
 		retroSfx.playAdopt();
 		spawnPopups(prev, game);
 		showThought(reaction, 4000);
@@ -1247,12 +1032,8 @@
 			expression: Expression;
 		}>
 	) {
-		if (storageMode === 'local') {
-			const next = updateLocalAvatarStyle({ state: game, snapshots, audits, feed }, patch);
-			game = next.state;
-		} else {
-			game = { ...game, avatar: { ...game.avatar, ...patch } };
-		}
+		const next = updateLocalAvatarStyle({ state: game, snapshots, audits, feed }, patch);
+		game = next.state;
 		retroSfx.playAdopt();
 	}
 
@@ -1695,7 +1476,7 @@
 						type="button"
 						disabled={busyAction !== null}
 						title={currentHour < 23 ? 'Sleep early for -0.25y Deep Sleep Bio-Age bonus!' : 'Sleep to start tomorrow'}
-						onclick={() => void handleSleepNight()}
+						onclick={() => handleSleepNight()}
 						class="pixel-btn-blue metric-num col-span-2 flex min-h-8 items-center justify-center gap-1.5 px-2 text-[10px] uppercase disabled:opacity-45"
 					>
 						<PixelIcon name="moon" class="size-3.5" />
@@ -1867,7 +1648,7 @@
 					</button>
 					<button
 						type="button"
-						onclick={() => void handleSleepNight()}
+						onclick={() => handleSleepNight()}
 						class="flex items-center justify-between gap-2 px-1.5 py-1 text-left transition-colors hover:bg-secondary/60"
 					>
 						<span class="flex items-center gap-2">
@@ -2363,7 +2144,7 @@
 				type="button"
 				aria-label="Start new run"
 				disabled={busyAction !== null}
-				onclick={() => void onResetRun()}
+				onclick={() => onResetRun()}
 				class="pixel-btn-red flex min-h-10 items-center gap-1 px-2.5 py-1 text-xs uppercase disabled:opacity-45"
 			>
 				<PixelIcon name="reload" class="size-3.5" />
@@ -2490,7 +2271,7 @@
 						disabled={busyAction !== null}
 						onclick={() => {
 							mobileMenuOpen = false;
-							void handleFastForward(7);
+							handleFastForward(7);
 						}}
 						class="pixel-btn metric-num flex min-h-11 items-center justify-center gap-1.5 text-[11px] uppercase disabled:opacity-45"
 					>
@@ -2501,7 +2282,7 @@
 						disabled={busyAction !== null}
 						onclick={() => {
 							mobileMenuOpen = false;
-							void onResetRun();
+							onResetRun();
 						}}
 						class="pixel-btn-red flex min-h-11 items-center justify-center gap-1.5 text-[11px] uppercase disabled:opacity-45"
 					>
@@ -2554,7 +2335,7 @@
 					onclick={() => {
 						roomBarOpen = false;
 						mobileMenuOpen = false;
-						void handleSleepNight();
+						handleSleepNight();
 					}}
 					class="pixel-btn-blue metric-num flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase disabled:opacity-45"
 				>
@@ -2568,7 +2349,7 @@
 					onclick={() => {
 						roomBarOpen = false;
 						mobileMenuOpen = false;
-						void handleFastForward(1);
+						handleFastForward(1);
 					}}
 					class="pixel-btn metric-num flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase disabled:opacity-45"
 				>
@@ -2619,7 +2400,7 @@
 	onMarketBuy={handleMarketBuy}
 	onMarketSell={handleMarketSell}
 	onMarketSellAll={handleMarketSellAll}
-	onPayDebt={(amount: number) => void handlePayDebt(amount)}
+	onPayDebt={(amount: number) => handlePayDebt(amount)}
 	onNpcAction={handleNpcAction}
 	onChatReply={handleChatReply}
 	onChatRead={handleChatRead}
@@ -2960,7 +2741,7 @@
 			</button>
 			<button
 				type="button"
-				onclick={() => void onResetRun()}
+				onclick={() => onResetRun()}
 				class="pixel-btn-blue w-full py-2 text-xs uppercase"
 			>
 				New Scenario
@@ -3095,7 +2876,7 @@
 				<button
 					type="button"
 					disabled={busyAction !== null}
-					onclick={() => void handleInspectDecide(inspectedToast.id, 'dismiss')}
+					onclick={() => handleInspectDecide(inspectedToast.id, 'dismiss')}
 					class="pixel-btn min-h-9 flex-1 px-3 py-1.5 text-xs uppercase disabled:opacity-45"
 				>
 					Skip
@@ -3105,7 +2886,7 @@
 					<button
 						type="button"
 						disabled={busyAction !== null}
-						onclick={() => void handleInspectDecide(inspectedToast.id, 'adopt_paylater')}
+						onclick={() => handleInspectDecide(inspectedToast.id, 'adopt_paylater')}
 						class="pixel-btn-klarna metric-num min-h-9 flex-1 px-3 py-1.5 text-[11px] uppercase disabled:opacity-45"
 					>
 						<span class="font-bold">Pay in 4</span> · ${(inspectedToast.upfrontCost * 0.25).toFixed(0)}
@@ -3115,7 +2896,7 @@
 				<button
 					type="button"
 					disabled={busyAction !== null}
-					onclick={() => void handleInspectDecide(inspectedToast.id, 'adopt')}
+					onclick={() => handleInspectDecide(inspectedToast.id, 'adopt')}
 					class="pixel-btn-blue min-h-9 flex-1 px-3 py-1.5 text-xs uppercase disabled:opacity-45"
 				>
 					{inspectedToast.upfrontCost > 0 ? (canAfford ? 'Buy Now' : 'Overdraft') : 'Try It'}

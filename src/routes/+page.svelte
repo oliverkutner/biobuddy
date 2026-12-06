@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import type * as v from 'valibot';
 	import AppleTopNav from '#lib/components/AppleTopNav.svelte';
 	import AvatarBuilder from '#lib/components/AvatarBuilder.svelte';
@@ -21,14 +21,10 @@
 		BudgetPreset
 	} from '#lib/schemas/onboarding.js';
 	import type { SaveSlotSummary } from '#lib/sim/types.js';
-	import type { PageProps } from './$types';
 
 	type AccountPayload = v.InferOutput<typeof AccountPayloadSchema>;
 
-	let { data }: PageProps = $props();
-
-	let activeRun = $state<StoredRunData | null>(untrack(() => data.activeRun));
-	let storageMode = $state<'local' | 'cloud'>(untrack(() => (data.activeRun ? 'cloud' : 'local')));
+	let activeRun = $state<StoredRunData | null>(null);
 	let activeSlot = $state<1 | 2 | 3>(1);
 	let savedSlots = $state<SaveSlotSummary[]>([]);
 
@@ -37,9 +33,7 @@
 	let isSubmittingOnboarding = $state(false);
 	let onboardingError = $state<string | null>(null);
 
-	const populatedOtherSlots = $derived(
-		savedSlots.filter((s) => !s.empty && s.slot !== activeSlot)
-	);
+	const populatedOtherSlots = $derived(savedSlots.filter((s) => !s.empty && s.slot !== activeSlot));
 
 	const stageLabel = $derived(
 		pendingAccount ? `Slot ${activeSlot} · Character Setup` : `Slot ${activeSlot} · FruitID`
@@ -52,7 +46,6 @@
 			const saved = loadLocalRun();
 			if (saved) {
 				activeRun = saved;
-				storageMode = 'local';
 			}
 		}
 	});
@@ -64,12 +57,10 @@
 		const loaded = loadLocalSlot(slot);
 		if (loaded) {
 			activeRun = loaded;
-			storageMode = 'local';
 			pendingAccount = null;
 			onboardingError = null;
 		} else {
 			activeRun = null;
-			storageMode = 'local';
 			pendingAccount = null;
 			onboardingError = null;
 		}
@@ -94,11 +85,7 @@
 			hairColor: 'espresso',
 			expression: 'optimistic',
 			outfit:
-				preset === 'credit-curious'
-					? 'techvest'
-					: preset === 'mid-burnout'
-						? 'linen'
-						: 'hoodie',
+				preset === 'credit-curious' ? 'techvest' : preset === 'mid-burnout' ? 'linen' : 'hoodie',
 			budgetPreset: preset,
 			starterItems: ['water-bottle', 'notebook'],
 			primaryGoal: 'sanity'
@@ -106,7 +93,6 @@
 		const result = createLocalRun(account, avatar, false);
 		if (result.ok) {
 			activeRun = result.data;
-			storageMode = 'local';
 			pendingAccount = null;
 			onboardingError = null;
 		}
@@ -125,24 +111,15 @@
 				return;
 			}
 			activeRun = result.data;
-			storageMode = 'local';
 			pendingAccount = null;
 		} finally {
 			isSubmittingOnboarding = false;
 		}
 	}
 
-	async function handleResetRun() {
+	function handleResetRun() {
 		clearLocalRun();
-		if (storageMode === 'cloud') {
-			await fetch('/api/run/reset', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: '{}'
-			});
-		}
 		activeRun = null;
-		storageMode = 'local';
 		pendingAccount = null;
 		onboardingError = null;
 		savedSlots = listSaveSlots();
@@ -157,7 +134,6 @@
 			initialSnapshots={activeRun.snapshots}
 			initialAudits={activeRun.audits}
 			initialFeed={activeRun.feed}
-			{storageMode}
 			{activeSlot}
 			onSwitchSlot={handleSwitchSlot}
 			onResetRun={handleResetRun}
@@ -168,7 +144,7 @@
 		<AppleTopNav {stageLabel} />
 		{#if populatedOtherSlots.length > 0}
 			<div class="mx-auto flex max-w-2xl flex-wrap items-center justify-center gap-2 px-4 pt-3">
-				<span class="text-[10px] uppercase text-muted-foreground">Resume Saved Run:</span>
+				<span class="text-[10px] text-muted-foreground uppercase">Resume Saved Run:</span>
 				{#each populatedOtherSlots as s (s.slot)}
 					<button
 						type="button"

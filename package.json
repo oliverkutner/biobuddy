@@ -16,11 +16,7 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
-		"gen": "wrangler types --include-main-module=false",
-		"db:push": "drizzle-kit push",
-		"db:generate": "drizzle-kit generate",
-		"db:migrate": "drizzle-kit migrate",
-		"db:studio": "drizzle-kit studio"
+		"gen": "wrangler types --include-main-module=false"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -39,8 +35,6 @@
 		"@vitejs/devtools-vitest": "^0.8.3",
 		"bits-ui": "^2.23.0",
 		"cn": "^0.5.2",
-		"drizzle-kit": "^0.31.11",
-		"drizzle-orm": "^0.45.4",
 		"eslint": "^10.15.0",
 		"eslint-config-prettier": "^10.1.8",
 		"eslint-plugin-svelte": "^3.24.1",
