@@ -528,14 +528,18 @@
 					</ScrollArea>
 				{:else if activeTab === 'shop'}
 					<!-- Shop Category Sub-Tabs -->
-					<div class="mb-2.5 grid grid-cols-3 gap-1.5">
+					<div
+						class="mr-2 mb-2.5 grid grid-cols-3 gap-1 rounded-[13px] border border-border/25 bg-secondary/70 p-1"
+					>
 						{#each [{ id: 'delivery' as const, label: 'Deliveries' }, { id: 'gear' as const, label: '3D Gear' }, { id: 'upgrade' as const, label: 'Upgrades' }] as tab (tab.id)}
 							<button
 								type="button"
 								onclick={() => (shopTab = tab.id)}
 								class={cn(
-									'min-h-9 py-1 text-[11px] uppercase',
-									shopTab === tab.id ? 'pixel-btn-blue' : 'pixel-btn'
+									'min-h-8 rounded-[10px] py-1 text-[10px] uppercase transition-colors',
+									shopTab === tab.id
+										? 'bg-primary text-white shadow-sm'
+										: 'text-muted-foreground hover:text-foreground'
 								)}
 							>
 								{tab.label}
@@ -544,7 +548,7 @@
 					</div>
 
 					<ScrollArea class="min-h-0 flex-1 pr-2">
-						<div class="flex flex-col gap-2">
+						<div class="flex flex-col gap-2 pb-4">
 							{#each shopItemsForTab as item (item.id)}
 								{@const total = item.price + (item.deliveryFee ?? 0)}
 								{@const owned = isShopItemOwned(item.id, item.visualTag)}
@@ -561,7 +565,7 @@
 												{item.tagline}
 											</p>
 											<div class="metric-num mt-0.5 text-[11px]">
-												{#each effectParts(item.effectLabel) as part, i (i)}
+												{#each effectParts(item.effectLabel).filter((p) => !/^3D (Gear|Prop)$/.test(p.text.trim())) as part, i (i)}
 													{#if i > 0}<span class="text-muted-foreground"> · </span>{/if}<span
 														class={part.tone === 'good'
 															? 'text-system-green'
@@ -703,14 +707,18 @@
 					</div>
 
 					<!-- Stocks / Crypto Filter Tabs -->
-					<div class="mb-2.5 grid grid-cols-3 gap-1.5">
+					<div
+						class="mr-2 mb-2.5 grid grid-cols-3 gap-1 rounded-[13px] border border-border/25 bg-secondary/70 p-1"
+					>
 						{#each [{ id: 'all' as const, label: 'All' }, { id: 'stock' as const, label: 'Stocks' }, { id: 'crypto' as const, label: 'Crypto' }] as tab (tab.id)}
 							<button
 								type="button"
 								onclick={() => (marketFilter = tab.id)}
 								class={cn(
-									'min-h-8 py-1 text-[10px] uppercase',
-									marketFilter === tab.id ? 'pixel-btn-blue' : 'pixel-btn'
+									'min-h-8 rounded-[10px] py-1 text-[10px] uppercase transition-colors',
+									marketFilter === tab.id
+										? 'bg-primary text-white shadow-sm'
+										: 'text-muted-foreground hover:text-foreground'
 								)}
 							>
 								{tab.label}

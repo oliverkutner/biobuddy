@@ -109,7 +109,7 @@ export const SHOP_CATALOG: ShopItem[] = [
 		price: 48,
 		icon: 'sunglasses',
 		payLaterEligible: true,
-		effectLabel: '3D Gear · +0.14 ENG/d · 2m/d',
+		effectLabel: '3D Gear · +0.14 ENG/d · uses 2 min/day',
 		visualTag: 'amber_glasses',
 		dailyTimeMinutes: 2,
 		dailyCost: 0,
