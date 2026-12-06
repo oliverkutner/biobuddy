@@ -1,5 +1,6 @@
 import type { PixelIconName } from '#lib/pixel-icons.js';
 import type { BudgetPreset } from '#lib/schemas/onboarding.js';
+import { bodyTraits } from './body';
 import { getCareerInfo } from './events';
 import { getScenarioStory, getTimeWindowBuff } from './stories';
 import type { GameState, WorkGigId } from './types';
@@ -221,7 +222,10 @@ export function performWorkGig(
 	const timeWindow = getTimeWindowBuff(prev.hourOfDay ?? 8);
 	const focusWindowMult = timeWindow.id === 'focus' ? 1.25 : 1;
 	const flowMult = (prev.flowStreak ?? 0) >= 2 ? 1.35 : 1;
-	const earned = round2(gig.pay * payBonus * career.payMultiplier * skillMult * focusWindowMult * flowMult);
+	const heightPremium = bodyTraits(prev.avatar).gigPayMult;
+	const earned = round2(
+		gig.pay * payBonus * career.payMultiplier * skillMult * focusWindowMult * flowMult * heightPremium
+	);
 	const xpGain = Math.round(
 		((gigId === 'delivery-shift' ? 22 : gigId === 'client-sprint' ? 18 : 12) + (perfectBonus ? 8 : 0)) *
 			flowMult
@@ -312,7 +316,9 @@ export function applyRealtimeNeedTick(
 	const isOverloaded = prev.routineMinutes > prev.frictionTolerance;
 
 	// Energy drains steadily while awake (faster late at night or when routine is overloaded)
-	const energyDrainPerHr = (isLateNight ? 2.6 : 1.55) + (isOverloaded ? 0.55 : 0);
+	const body = bodyTraits(prev.avatar, prev.roomUpgrades ?? []);
+	const energyDrainPerHr =
+		((isLateNight ? 2.6 : 1.55) + (isOverloaded ? 0.55 : 0)) * body.energyDrainMult;
 	const nextEnergy = round1(clamp(prev.energy - energyDrainPerHr * hoursDelta, 0, 100));
 
 	// Stress creeps up gradually while awake, faster when exhausted or carrying debt
@@ -323,6 +329,7 @@ export function applyRealtimeNeedTick(
 	if (prev.avatar.budgetPreset === 'mid-burnout') stressGainPerHr *= 0.85;
 	if ((prev.roomUpgrades ?? []).includes('upg-poster-sleep')) stressGainPerHr *= 0.85;
 	if ((prev.roomUpgrades ?? []).includes('upg-monstera')) stressGainPerHr *= 0.92;
+	stressGainPerHr *= body.stressGainMult;
 	const nextStress = round1(clamp(prev.stress + stressGainPerHr * hoursDelta, 0, 100));
 
 	// Health drifts slightly down over the day (faster if running on fumes or high stress)

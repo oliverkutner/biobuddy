@@ -10,6 +10,7 @@ import {
 } from './engine.js';
 import { SHOP_CATALOG } from './shop.js';
 import { applyHoursSpent, needWarning } from './bills.js';
+import { bodyEffectLines, bodyTraits, evolveBody, pctDelta } from './body.js';
 import { dailyPresetFor, localDateKey } from './daily.js';
 import { NOTIFICATION_MAP } from './deck.js';
 import { hashStringToSeed, nextRand } from './rng.js';
@@ -413,5 +414,55 @@ describe('room furniture upgrades', () => {
 		expect(ids).toEqual(
 			expect.arrayContaining(['upg-monstera', 'upg-blackout-curtains', 'upg-neon-sign'])
 		);
+	});
+});
+
+describe('body builds', () => {
+	const avg = { muscle: 45, bodyFat: 35, heightCm: 175 };
+
+	it('every build trades a perk for a cost', () => {
+		const strong = bodyTraits({ ...avg, muscle: 90 });
+		const soft = bodyTraits({ ...avg, muscle: 10 });
+		expect(strong.workoutEnergyMult).toBeLessThan(soft.workoutEnergyMult);
+		expect(strong.energyDrainMult).toBeGreaterThan(soft.energyDrainMult);
+
+		const reserves = bodyTraits({ ...avg, bodyFat: 80 });
+		const shredded = bodyTraits({ ...avg, bodyFat: 8 });
+		expect(reserves.stressGainMult).toBeLessThan(shredded.stressGainMult);
+		expect(reserves.workoutEnergyMult).toBeGreaterThan(shredded.workoutEnergyMult);
+	});
+
+	it('height: tall earns a pay premium but hangs off cheap beds; compact fits any bed', () => {
+		const tall = bodyTraits({ ...avg, heightCm: 195 });
+		expect(tall.gigPayMult).toBeGreaterThan(1);
+		expect(tall.bedEnergyBonus).toBe(-2);
+		expect(bodyTraits({ ...avg, heightCm: 195 }, ['upg-bedframe']).bedEnergyBonus).toBe(0);
+		expect(bodyTraits({ ...avg, heightCm: 160 }).bedEnergyBonus).toBe(2);
+		expect(bodyTraits(avg).gigPayMult).toBe(1);
+	});
+
+	it('workouts build muscle and food shifts body fat, within 0–100', () => {
+		const s = { ...newRun(), energy: 80, hourOfDay: 10 };
+		const after = useRoomObject(s, 'workout').state.avatar;
+		expect(after.muscle).toBeGreaterThan(s.avatar.muscle ?? 45);
+		expect(after.bodyFat).toBeLessThan(s.avatar.bodyFat ?? 35);
+		expect(evolveBody({ ...avg, bodyFat: 100 }, 'junk-food').bodyFat).toBe(100);
+		expect(evolveBody({ ...avg, bodyFat: 0 }, 'clean-food').bodyFat).toBe(0);
+	});
+
+	it('a stronger body spends less energy on the same workout', () => {
+		const run = (muscle: number) => {
+			const s = { ...newRun(), energy: 80, hourOfDay: 10 };
+			return useRoomObject({ ...s, avatar: { ...s.avatar, muscle } }, 'workout').state.energy;
+		};
+		expect(run(90)).toBeGreaterThan(run(10));
+	});
+
+	it('effect lines report what the sim actually uses', () => {
+		const lines = bodyEffectLines({ ...avg, heightCm: 195 });
+		expect(lines.find((l) => l.label === 'Height premium on pay')?.value).toBe('+6%');
+		expect(lines.find((l) => l.label === 'Feet hang off the bed')?.good).toBe(false);
+		expect(pctDelta(1)).toBe('±0%');
+		expect(bodyEffectLines(avg).every((l) => l.value === '±0%')).toBe(true);
 	});
 });

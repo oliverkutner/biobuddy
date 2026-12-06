@@ -11,6 +11,7 @@
 	} from '@formisch/svelte';
 	import type { SubmitHandler } from '@formisch/svelte';
 	import * as v from 'valibot';
+	import BodyEffects from '#lib/components/BodyEffects.svelte';
 	import PixelIcon from '#lib/components/PixelIcon.svelte';
 	import {
 		HAIR_COLOR_OPTIONS,
@@ -582,6 +583,8 @@
 								</label>
 							{/snippet}
 						</Field>
+
+						<BodyEffects heightCm={liveHeightCm} muscle={liveMuscle} bodyFat={liveBodyFat} />
 
 						<p class="apple-caption text-muted-foreground">
 							{activeBodyMeta.algorithmBias}

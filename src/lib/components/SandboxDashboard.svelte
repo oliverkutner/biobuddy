@@ -2,6 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { Spring } from 'svelte/motion';
 	import { ambientAudio } from '#lib/ambient-audio.js';
+	import BodyEffects from '#lib/components/BodyEffects.svelte';
 	import DailyRecapModal from '#lib/components/DailyRecapModal.svelte';
 	import FluidNotificationCard from '#lib/components/FluidNotificationCard.svelte';
 	import LifeReceiptModal from '#lib/components/LifeReceiptModal.svelte';
@@ -2924,6 +2925,25 @@
 		</Dialog.Header>
 
 		<div class="flex flex-col gap-3">
+			<!-- Your body: changes with workouts and food over the run -->
+			<div class="pixel-inset flex flex-col gap-2 p-2.5">
+				<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+					<span class="text-[10px] uppercase text-muted-foreground">Your body</span>
+					<span class="metric-num text-foreground">{game.avatar.heightCm ?? 175} cm</span>
+					<span class="metric-num text-foreground">Muscle {(game.avatar.muscle ?? 45).toFixed(1)}</span>
+					<span class="metric-num text-foreground">Body fat {(game.avatar.bodyFat ?? 35).toFixed(1)}</span>
+				</div>
+				<BodyEffects
+					heightCm={game.avatar.heightCm}
+					muscle={game.avatar.muscle}
+					bodyFat={game.avatar.bodyFat}
+					roomUpgrades={game.roomUpgrades ?? []}
+				/>
+				<p class="text-[10px] text-muted-foreground">
+					Workouts build muscle and burn fat. Ramen and espresso deliveries add fat; salads and oats trim it.
+				</p>
+			</div>
+
 			<!-- Hair Style -->
 			<div class="flex flex-col gap-1.5">
 				<span class="text-[10px] uppercase text-muted-foreground">Hair Style</span>

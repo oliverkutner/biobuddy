@@ -1,5 +1,6 @@
 import type { BudgetPreset, CompleteOnboardingOutput } from '#lib/schemas/onboarding.js';
 import { getBillSchedule, getUpcomingBills } from './bills';
+import { bodyTraits, evolveBody } from './body';
 import { createInitialChats, triggerDailyChats } from './chats';
 import {
 	BODY_TYPE_META,
@@ -824,6 +825,7 @@ export function useRoomObject(
 	let note: string;
 	let reaction: string;
 	const upgrades = new Set(prev.roomUpgrades ?? []);
+	const body = bodyTraits(prev.avatar, prev.roomUpgrades ?? []);
 
 	if (objectId === 'pet') {
 		next.stress = round1(clamp(prev.stress - 8 * scale, 0, 100));
@@ -874,7 +876,8 @@ export function useRoomObject(
 			(upgrades.has('upg-mattress-topper') ? 6 : 0) +
 			(upgrades.has('upg-bedframe') ? 5 : 0) +
 			(upgrades.has('upg-floor-lamp') ? 2 : 0) +
-			(upgrades.has('upg-blackout-curtains') ? 3 : 0);
+			(upgrades.has('upg-blackout-curtains') ? 3 : 0) +
+			body.bedEnergyBonus;
 		const str =
 			baseStr +
 			posterStrBonus +
@@ -933,7 +936,7 @@ export function useRoomObject(
 						? 11
 						: 10) + (upgrades.has('upg-air-fryer') ? 3 : 0);
 		const vitGain = (mealCost > 0 ? vitBase : 4) * scale;
-		const engGain = (mealCost > 0 ? engBase : 6) * scale;
+		const engGain = (mealCost > 0 ? engBase : 6) * scale * body.mealEnergyMult;
 		next.cash = round2(Math.max(0, prev.cash - mealCost));
 		next.vitality = round1(clamp(prev.vitality + vitGain, 0, 100));
 		next.energy = round1(clamp(prev.energy + engGain, 0, 100));
@@ -964,12 +967,15 @@ export function useRoomObject(
 		next.vitality = round1(
 			clamp(prev.vitality + (vit * morningMult + sunnyVitBonus + flowVit) * scale, 0, 100)
 		);
-		next.stress = round1(clamp(prev.stress - (str + flowStr) * scale, 0, 100));
-		next.energy = round1(clamp(prev.energy - eng * scale, 0, 100));
+		next.stress = round1(
+			clamp(prev.stress - (str + flowStr) * scale * body.workoutStressMult, 0, 100)
+		);
+		next.energy = round1(clamp(prev.energy - eng * scale * body.workoutEnergyMult, 0, 100));
+		next.avatar = evolveBody(prev.avatar, 'workout', scale);
 		next.bioAge = round1(
 			clamp((prev.bioAge ?? 30) - (0.2 + (timeWindow.id === 'morning' ? 0.15 : 0)) * scale, 18, 65)
 		);
-		note = `Used ${meta.name}: ${meta.actionLabel}${timeWindow.id === 'morning' ? ' (AM SUN 1.5x)' : ''}${perfectBonus ? ' (FLOW!)' : ''}.`;
+		note = `Used ${meta.name}: ${meta.actionLabel}${timeWindow.id === 'morning' ? ' (AM SUN 1.5x)' : ''}${perfectBonus ? ' (FLOW!)' : ''} · Muscle ${next.avatar.muscle?.toFixed(1)}.`;
 		reaction =
 			preset === 'broke-intern'
 				? '“40 push-ups on a floor towel. Gym membership successfully dodged.”'
@@ -999,7 +1005,14 @@ export function useRoomObject(
 		const posterPayMult = preset === 'broke-intern' ? 1.15 : 1;
 		const skillMult = perfectBonus ? 1.35 : 1;
 		const earned = round2(
-			payBase * posterPayMult * career.payMultiplier * skillMult * focusWindowMult * flowMult * scale
+			payBase *
+				posterPayMult *
+				career.payMultiplier *
+				skillMult *
+				focusWindowMult *
+				flowMult *
+				scale *
+				body.gigPayMult
 		);
 		const lampRelief = (upgrades.has('upg-floor-lamp') ? 2 : 0) + (perfectBonus ? 3 : 0);
 		const xpGain =
@@ -1098,6 +1111,11 @@ export function purchaseShopItem(
 		const ageShift =
 			item.id === 'del-ramen-crate' || item.id === 'del-double-espresso' ? 0.35 : -0.2;
 		next.bioAge = round1(clamp((prev.bioAge ?? 30) + ageShift, 18, 65));
+		if (item.id === 'del-ramen-crate' || item.id === 'del-double-espresso') {
+			next.avatar = evolveBody(next.avatar, 'junk-food');
+		} else if (item.id === 'del-salad-dash' || item.id === 'del-grocery-oats') {
+			next.avatar = evolveBody(next.avatar, 'clean-food');
+		}
 	} else if (item.category === 'gear') {
 		next.activeHabits.push({
 			id: item.id,
