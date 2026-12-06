@@ -140,6 +140,7 @@
 	let mirrorDialogOpen = $state(false);
 	let shortcutsOpen = $state(false);
 	let roomBarOpen = $state(false);
+	let mobileMenuOpen = $state(false);
 	let day1GuideDismissed = $state(false);
 	let toastExpanded = $state(false);
 	let toastCursor = $state(0);
@@ -1327,169 +1328,237 @@
 		/>
 	</div>
 
-	<!-- UNIFIED MOBILE PORTRAIT TOP HUD (<640px): 2-ROW FRAMELESS HEADER (RECLAIMS VERTICAL 3D ROOM HEIGHT) -->
-	<div class="absolute inset-x-2.5 top-2.5 z-20 flex flex-col gap-1.5 sm:hidden">
-		<!-- Row 1: Clock / Speed / Weather (left) + Big Cash & Bill (right) -->
-		<div class="flex items-start justify-between gap-2">
-			<div class="flex flex-col gap-1">
-				<div class="flex items-center gap-1.5">
-					<div
-						class={cn(
-							'flex items-center gap-1.5',
-							hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-						)}
-					>
-						<PixelIcon
-							name={isNightClock ? 'moon' : 'sun'}
-							class={cn('size-3.5 shrink-0', isNightClock ? 'text-primary' : 'text-current')}
-						/>
-						<span class="metric-num text-xl leading-none">{currentClock}</span>
-						<span class="metric-num text-[10px] uppercase opacity-80">Day {game.day}</span>
-					</div>
-					<button
-						type="button"
-						onclick={cycleSimSpeed}
-						aria-label={simSpeed === 0 ? 'Resume live clock' : simSpeed === 1 ? 'Speed up to 2x' : 'Pause live clock'}
-						class={cn(
-							'metric-num flex min-h-6 items-center gap-0.5 px-1.5 py-0.5 text-[9px] uppercase',
-							simSpeed === 0 ? 'pixel-btn-red' : simSpeed === 2 ? 'pixel-btn-blue' : 'pixel-btn'
-						)}
-					>
-						<PixelIcon name={simSpeed === 0 ? 'pause' : 'play'} class="size-2.5" />
-						{simSpeed === 0 ? 'II' : `${simSpeed}x`}
-					</button>
-					<span
-						title={`${weatherMeta.label}: ${weatherMeta.buffNote}`}
-						class={cn(
-							'flex items-center',
-							hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-						)}
-					>
-						<PixelIcon
-							name={currentWeather === 'rainy' || currentWeather === 'cloudy' ? 'cloud' : 'sun'}
-							class="size-3.5 text-primary"
-						/>
-					</span>
-				</div>
-				<button
-					type="button"
-					onclick={() => (storyIntroOpen = true)}
+	<!-- UNIFIED MOBILE PORTRAIT TOP BAR (<640px): SOLID-BACKED, WCAG HIGH-CONTRAST, ZERO WINDOW CLASH -->
+	<header
+		class="absolute inset-x-0 top-0 z-20 flex flex-col gap-2 border-b-2 border-border bg-card/95 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur-sm sm:hidden"
+	>
+		<!-- Row 1: Accessible Time/Speed Tap Target (Left) + Cash & Next Bill Tap Target (Right) -->
+		<div class="flex items-center justify-between gap-2">
+			<button
+				type="button"
+				onclick={cycleSimSpeed}
+				aria-label={`Time ${currentClock}, Day ${game.day}, speed ${simSpeed === 0 ? 'paused' : `${simSpeed}x`}. Tap to change speed.`}
+				class="flex min-h-10 items-center gap-2 text-left"
+			>
+				<PixelIcon
+					name={isNightClock ? 'moon' : 'sun'}
+					class={cn('size-4 shrink-0', isNightClock ? 'text-primary' : 'text-foreground')}
+				/>
+				<span class="metric-num text-lg leading-none text-foreground">{currentClock}</span>
+				<span class="metric-num text-xs uppercase text-muted-foreground">Day {game.day}</span>
+				<span
 					class={cn(
-						'metric-num flex items-center gap-1 self-start text-[9px] uppercase',
-						hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
+						'metric-num flex items-center gap-1 border border-border px-1.5 py-0.5 text-[10px] uppercase',
+						simSpeed === 0
+							? 'bg-system-red text-white'
+							: simSpeed === 2
+								? 'bg-primary text-white'
+								: 'bg-secondary text-foreground'
 					)}
 				>
-					<PixelIcon name="trophy" class="size-3 text-primary" />
-					<span>Act {storyProgress.act.num}</span>
-					<span class="opacity-70">·</span>
-					<span>{storyProgress.completedCount}/{storyProgress.totalCount}</span>
-					<span class="opacity-70">·</span>
-					<span>{game.projectShipped ? 'Shipped' : `${projectPct}%`}</span>
-				</button>
-			</div>
+					<PixelIcon name={simSpeed === 0 ? 'pause' : 'play'} class="size-2.5" />
+					{simSpeed === 0 ? 'II' : `${simSpeed}x`}
+				</span>
+			</button>
 
-			<div class="flex flex-col items-end gap-0.5">
-				<div
-					class={cn(
-						'flex items-center gap-1',
-						hudOnDarkBackdrop ? 'hud-float-dark' : 'hud-float-light'
-					)}
-				>
+			<button
+				type="button"
+				onclick={() => openPhone('work')}
+				aria-label={`Cash ${formatCurrency(cashSpring.current)}. ${nextBillPreview.label} -$${nextBillPreview.amount} in ${nextBillPreview.days} days. Tap to earn.`}
+				class="flex min-h-10 flex-col items-end justify-center gap-0.5 text-right"
+			>
+				<div class="flex items-center gap-1.5">
 					<PixelIcon name="coins" class="size-4 shrink-0 text-primary" />
-					<span class="metric-num text-lg leading-none tracking-tight">
+					<span class="metric-num text-base leading-none text-foreground">
 						{formatCurrency(cashSpring.current)}
 					</span>
 				</div>
-				<div class="flex items-center gap-1">
-					<button
-						type="button"
-						onclick={() => openPhone('work')}
-						class={cn(
-							'metric-num flex items-center gap-1 text-[9px] uppercase',
-							nextBillPreview.days === 1
-								? 'pixel-btn-red px-1.5 py-0.5 text-white'
-								: hudOnDarkBackdrop
-									? 'hud-float-dark'
-									: 'hud-float-light'
-						)}
-					>
-						{#if nextBillPreview.days === 1}
-							<span>Due -${nextBillPreview.amount}</span>
-						{:else}
-							<span class="text-system-red">-${nextBillPreview.amount}</span>
-							<span class="opacity-75">in {nextBillPreview.days}d</span>
-						{/if}
-					</button>
+				<div class="metric-num flex items-center gap-1.5 text-[10px] leading-none">
+					{#if nextBillPreview.days === 1}
+						<span class="bg-system-red px-1.5 py-0.5 uppercase text-white">
+							Bill -${nextBillPreview.amount} · 1d
+						</span>
+					{:else}
+						<span class="text-muted-foreground">
+							Bill <span class="text-system-red">-${nextBillPreview.amount}</span> in {nextBillPreview.days}d
+						</span>
+					{/if}
 					{#if game.debt > 0}
-						<button
-							type="button"
-							disabled={busyAction !== null || game.cash < 10}
-							onclick={() => handlePayDebt(Math.min(game.cash, game.debt))}
-							class="pixel-btn-klarna metric-num px-1.5 py-0.5 text-[9px] font-bold uppercase disabled:opacity-45"
-						>
-							Clear -${Math.ceil(game.debt)}
-						</button>
+						<span class="text-system-red">· Debt -${Math.ceil(game.debt)}</span>
 					{/if}
 				</div>
-			</div>
+			</button>
 		</div>
 
-		<!-- Row 2: Single Horizontal 4-Ring Strip -->
+		<!-- Row 2: 4 Clean High-Contrast Horizontal Stat Meters (Replaces Tall Floating Rings) -->
 		<button
 			type="button"
 			onclick={() => openPhone('stats')}
-			aria-label="Open detailed biometrics and story goals"
-			class="grid grid-cols-4 gap-1 px-1"
+			aria-label={`Health ${vitalitySpring.current.toFixed(0)}, Energy ${energySpring.current.toFixed(0)}, Stress ${stressSpring.current.toFixed(0)}, Routine ${game.routineMinutes} of ${game.frictionTolerance} minutes. Tap for full stats.`}
+			class="grid min-h-10 grid-cols-4 gap-2 text-left"
 		>
-			<StatRing
-				compact
-				value={vitalitySpring.current}
-				label="Health"
-				shortLabel="Health"
-				displayValue={vitalitySpring.current.toFixed(0)}
-				icon="heart-solid"
-				tone={game.vitality < 30 ? 'destructive' : game.vitality < 50 ? 'warning' : 'success'}
-				onDarkBackdrop={hudOnDarkBackdrop}
-			/>
-			<StatRing
-				compact
-				value={energySpring.current}
-				label="Energy"
-				shortLabel="Energy"
-				displayValue={energySpring.current.toFixed(0)}
-				icon="zap-solid"
-				tone={game.energy < 25 ? 'destructive' : game.energy < 45 ? 'warning' : 'info'}
-				onDarkBackdrop={hudOnDarkBackdrop}
-			/>
-			<StatRing
-				compact
-				value={stressSpring.current}
-				label="Stress"
-				shortLabel="Stress"
-				displayValue={stressSpring.current.toFixed(0)}
-				icon="fire-solid"
-				tone={game.stress >= 65 ? 'destructive' : game.stress >= 35 ? 'warning' : 'success'}
-				onDarkBackdrop={hudOnDarkBackdrop}
-			/>
-			<StatRing
-				compact
-				value={Math.min(game.frictionTolerance, game.routineMinutes)}
-				max={game.frictionTolerance}
-				label="Daily Routine Time"
-				shortLabel="Routine"
-				displayValue={`${game.routineMinutes}/${game.frictionTolerance}m`}
-				icon="clock-solid"
-				tone={isOverloaded ? 'destructive' : game.routineMinutes > game.frictionTolerance * 0.75 ? 'warning' : 'info'}
-				onDarkBackdrop={hudOnDarkBackdrop}
-			/>
+			<!-- Health -->
+			<div class="flex flex-col justify-center gap-1">
+				<div class="flex items-center justify-between gap-1">
+					<PixelIcon
+						name="heart-solid"
+						class={cn(
+							'size-3.5 shrink-0',
+							game.vitality < 30
+								? 'text-system-red'
+								: game.vitality < 50
+									? 'text-system-orange'
+									: 'text-system-green'
+						)}
+					/>
+					<span class="metric-num text-xs leading-none text-foreground">
+						{vitalitySpring.current.toFixed(0)}
+					</span>
+				</div>
+				<div class="h-1.5 w-full bg-secondary">
+					<div
+						class={cn(
+							'h-full transition-all duration-200',
+							game.vitality < 30
+								? 'bg-system-red'
+								: game.vitality < 50
+									? 'bg-system-orange'
+									: 'bg-system-green'
+						)}
+						style={`width: ${Math.max(0, Math.min(100, vitalitySpring.current))}%`}
+					></div>
+				</div>
+			</div>
+
+			<!-- Energy -->
+			<div class="flex flex-col justify-center gap-1">
+				<div class="flex items-center justify-between gap-1">
+					<PixelIcon
+						name="zap-solid"
+						class={cn(
+							'size-3.5 shrink-0',
+							game.energy < 25
+								? 'text-system-red'
+								: game.energy < 45
+									? 'text-system-orange'
+									: 'text-primary'
+						)}
+					/>
+					<span class="metric-num text-xs leading-none text-foreground">
+						{energySpring.current.toFixed(0)}
+					</span>
+				</div>
+				<div class="h-1.5 w-full bg-secondary">
+					<div
+						class={cn(
+							'h-full transition-all duration-200',
+							game.energy < 25
+								? 'bg-system-red'
+								: game.energy < 45
+									? 'bg-system-orange'
+									: 'bg-primary'
+						)}
+						style={`width: ${Math.max(0, Math.min(100, energySpring.current))}%`}
+					></div>
+				</div>
+			</div>
+
+			<!-- Stress -->
+			<div class="flex flex-col justify-center gap-1">
+				<div class="flex items-center justify-between gap-1">
+					<PixelIcon
+						name="fire-solid"
+						class={cn(
+							'size-3.5 shrink-0',
+							game.stress >= 65
+								? 'text-system-red'
+								: game.stress >= 35
+									? 'text-system-orange'
+									: 'text-system-green'
+						)}
+					/>
+					<span class="metric-num text-xs leading-none text-foreground">
+						{stressSpring.current.toFixed(0)}
+					</span>
+				</div>
+				<div class="h-1.5 w-full bg-secondary">
+					<div
+						class={cn(
+							'h-full transition-all duration-200',
+							game.stress >= 65
+								? 'bg-system-red'
+								: game.stress >= 35
+									? 'bg-system-orange'
+									: 'bg-system-green'
+						)}
+						style={`width: ${Math.max(0, Math.min(100, stressSpring.current))}%`}
+					></div>
+				</div>
+			</div>
+
+			<!-- Routine Load -->
+			<div class="flex flex-col justify-center gap-1">
+				<div class="flex items-center justify-between gap-1">
+					<PixelIcon
+						name="clock-solid"
+						class={cn(
+							'size-3.5 shrink-0',
+							isOverloaded
+								? 'text-system-red'
+								: game.routineMinutes > game.frictionTolerance * 0.75
+									? 'text-system-orange'
+									: 'text-primary'
+						)}
+					/>
+					<span class="metric-num truncate text-[11px] leading-none text-foreground">
+						{game.routineMinutes}/{game.frictionTolerance}m
+					</span>
+				</div>
+				<div class="h-1.5 w-full bg-secondary">
+					<div
+						class={cn(
+							'h-full transition-all duration-200',
+							isOverloaded
+								? 'bg-system-red'
+								: game.routineMinutes > game.frictionTolerance * 0.75
+									? 'bg-system-orange'
+									: 'bg-primary'
+						)}
+						style={`width: ${Math.max(0, Math.min(100, (game.routineMinutes / Math.max(1, game.frictionTolerance)) * 100))}%`}
+					></div>
+				</div>
+			</div>
 		</button>
 
+		<!-- Row 3: Slim Story & Active Bonus Context Strip -->
+		<div class="flex items-center justify-between gap-2 border-t border-border/35 pt-1.5 text-[11px]">
+			<button
+				type="button"
+				onclick={() => (storyIntroOpen = true)}
+				class="metric-num flex items-center gap-1.5 text-foreground"
+			>
+				<PixelIcon name="trophy" class="size-3.5 shrink-0 text-primary" />
+				<span>Act {storyProgress.act.num}</span>
+				<span class="text-muted-foreground">·</span>
+				<span>{storyProgress.completedCount}/{storyProgress.totalCount} Goals</span>
+			</button>
+			<div class="flex min-w-0 items-center gap-1 text-muted-foreground">
+				<PixelIcon
+					name={currentWeather === 'rainy' || currentWeather === 'cloudy' ? 'cloud' : 'sun'}
+					class="size-3.5 shrink-0 text-primary"
+				/>
+				<span class="truncate">
+					{timeWindow.short} ({timeWindow.hint})
+				</span>
+			</div>
+		</div>
+
 		{#if errorText}
-			<div class="pixel-btn-red px-2 py-1 text-[10px]">
+			<div class="pixel-btn-red px-2 py-1 text-[11px]">
 				{errorText}
 			</div>
 		{/if}
-	</div>
+	</header>
 
 	<!-- TOP-LEFT HUD (Desktop & Tablet): CLEAN TIME, CONDITIONS, FOCUSED SKIP CONTROLS & STORY PROGRESS -->
 	<div class="absolute top-5 left-5 z-20 hidden flex-col gap-3 sm:flex">
@@ -2216,62 +2285,36 @@
 		</div>
 	</div>
 
-	<!-- BOTTOM MOBILE DOCK + THUMB-ZONE ALERT / +1D STRIP + SAFE-AREA PADDING -->
+	<!-- BOTTOM MOBILE DOCK (<640px): FULL-WIDTH ALERT PILL + CLEAN 4-BUTTON THUMB BAR + SAFE-AREA -->
 	<div
-		class="absolute inset-x-0 bottom-0 z-20 flex flex-col gap-1.5 px-2.5 pt-1 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:hidden"
+		class="absolute inset-x-0 bottom-0 z-20 flex flex-col gap-2 px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden"
 	>
-		<!-- Mobile Compact Alert Pill + Thumb-Zone +1D / Sleep Action -->
-		{#if !roomBarOpen}
-			<div class="flex items-stretch justify-end gap-1.5">
-				{#if activeToast}
-					<button
-						type="button"
-						onclick={() => handleInspectToast(activeToast)}
-						class="pixel-panel flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5 text-left"
-					>
-						<SenderAvatar
-							platform={activeToast.platform}
-							handle={activeToast.handle}
-							class="size-7 shrink-0"
-						/>
-						<div class="min-w-0 flex-1">
-							<div class="flex items-center justify-between gap-2 text-[9px] uppercase text-primary">
-								<span class="truncate">{activeToast.handle}</span>
-								<span class="metric-num shrink-0">{orderedToasts.length} Alerts</span>
-							</div>
-							<div class="truncate text-[11px] text-foreground">{activeToast.title}</div>
-						</div>
-						<PixelIcon name="chevron-right" class="size-3.5 shrink-0 text-primary" />
-					</button>
-				{/if}
-				{#if currentHour >= 19}
-					<button
-						type="button"
-						disabled={busyAction !== null}
-						onclick={() => void handleSleepNight()}
-						class="pixel-btn-blue metric-num flex min-h-11 shrink-0 items-center justify-center gap-1 px-3 text-[11px] uppercase disabled:opacity-45"
-					>
-						<PixelIcon name="moon" class="size-3.5" />
-						Sleep
-					</button>
-				{:else}
-					<button
-						type="button"
-						disabled={busyAction !== null}
-						onclick={() => handleFastForward(1)}
-						class="pixel-btn-blue metric-num flex min-h-11 shrink-0 items-center justify-center gap-1 px-3 text-[11px] uppercase disabled:opacity-45"
-					>
-						{#if busyAction === 'ff:1'}
-							<Spinner class="size-3" />
-						{/if}
-						+1D
-					</button>
-				{/if}
-			</div>
+		<!-- Full-Width Mobile Alert Pill (Never Cramped, Easy 48px Tap Target) -->
+		{#if !roomBarOpen && !mobileMenuOpen && activeToast}
+			<button
+				type="button"
+				onclick={() => handleInspectToast(activeToast)}
+				class="pixel-panel flex min-h-12 w-full items-center gap-2.5 px-3 py-2 text-left"
+			>
+				<SenderAvatar
+					platform={activeToast.platform}
+					handle={activeToast.handle}
+					class="size-8 shrink-0"
+				/>
+				<div class="min-w-0 flex-1">
+					<div class="flex items-center justify-between gap-2 text-[10px] uppercase text-primary">
+						<span class="truncate">{activeToast.handle}</span>
+						<span class="metric-num shrink-0">{orderedToasts.length} Alerts · Open</span>
+					</div>
+					<div class="truncate text-xs text-foreground">{activeToast.title}</div>
+				</div>
+				<PixelIcon name="chevron-right" class="size-4 shrink-0 text-primary" />
+			</button>
 		{/if}
 
+		<!-- Room Quick-Actions Popover -->
 		{#if roomBarOpen}
-			<div class="pixel-panel grid grid-cols-4 gap-1 p-1.5">
+			<div class="pixel-panel grid grid-cols-4 gap-1.5 p-2">
 				{#each [
 					{ id: 'bed' as const, label: 'Bed', icon: 'bed' as const },
 					{ id: 'kitchen' as const, label: 'Eat', icon: 'coffee' as const },
@@ -2291,15 +2334,15 @@
 							handleQuickRoomAction(act.id);
 						}}
 						class={cn(
-							'relative flex min-h-11 flex-col items-center justify-center gap-0.5 text-[9px] uppercase',
+							'relative flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase',
 							buff ? 'pixel-btn-blue' : 'pixel-btn',
 							uses && uses.remaining === 0 && 'opacity-55'
 						)}
 					>
-						<PixelIcon name={act.icon} class={cn('size-3.5', buff ? 'text-white' : 'text-primary')} />
+						<PixelIcon name={act.icon} class={cn('size-4', buff ? 'text-white' : 'text-primary')} />
 						<span>{act.label}</span>
 						{#if uses}
-							<span class={cn('metric-num text-[8px] leading-none', buff ? 'text-white/85' : 'text-muted-foreground')}>
+							<span class={cn('metric-num text-[9px] leading-none', buff ? 'text-white/85' : 'text-muted-foreground')}>
 								{uses.remaining}/{uses.max}
 							</span>
 						{/if}
@@ -2313,71 +2356,160 @@
 							roomBarOpen = false;
 							handleQuickRoomAction('pet');
 						}}
-						class="pixel-btn-klarna flex min-h-11 flex-col items-center justify-center gap-0.5 text-[9px] font-bold uppercase"
+						class="pixel-btn-klarna flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase"
 					>
-						<PixelIcon name="heart-solid" class="size-3.5" />
+						<PixelIcon name="heart-solid" class="size-4" />
 						Mochi
 					</button>
 				{/if}
 			</div>
 		{/if}
 
-		<div class="grid grid-cols-6 gap-1.5">
+		<!-- Secondary Settings & Skip Popover (Keeps Destructive Reset Out of Primary Thumb Bar!) -->
+		{#if mobileMenuOpen}
+			<div class="pixel-panel flex flex-col gap-2 p-2.5">
+				<div class="grid grid-cols-3 gap-1.5">
+					<button
+						type="button"
+						onclick={toggleMusic}
+						class={cn(
+							'flex min-h-11 items-center justify-center gap-1.5 text-[10px] uppercase',
+							isMusicOn ? 'pixel-btn-blue' : 'pixel-btn'
+						)}
+					>
+						<PixelIcon name="music" class="size-3.5" />
+						Lo-Fi
+					</button>
+					<button
+						type="button"
+						onclick={toggleMute}
+						class="pixel-btn flex min-h-11 items-center justify-center gap-1.5 text-[10px] uppercase"
+					>
+						<PixelIcon name={isMuted ? 'volume-x' : 'volume-2'} class="size-3.5" />
+						{isMuted ? 'Muted' : 'SFX'}
+					</button>
+					<button
+						type="button"
+						onclick={toggleTheme}
+						class="pixel-btn flex min-h-11 items-center justify-center gap-1.5 text-[10px] uppercase"
+					>
+						<PixelIcon name={isDark ? 'sun' : 'moon'} class="size-3.5" />
+						{isDark ? 'Light' : 'Dark'}
+					</button>
+				</div>
+				<div class="grid grid-cols-2 gap-1.5">
+					<button
+						type="button"
+						disabled={busyAction !== null}
+						onclick={() => {
+							mobileMenuOpen = false;
+							void handleFastForward(7);
+						}}
+						class="pixel-btn metric-num flex min-h-11 items-center justify-center gap-1.5 text-[11px] uppercase disabled:opacity-45"
+					>
+						+1 Week
+					</button>
+					<button
+						type="button"
+						disabled={busyAction !== null}
+						onclick={() => {
+							mobileMenuOpen = false;
+							void onResetRun();
+						}}
+						class="pixel-btn-red flex min-h-11 items-center justify-center gap-1.5 text-[11px] uppercase disabled:opacity-45"
+					>
+						<PixelIcon name="reload" class="size-3.5" />
+						New Run
+					</button>
+				</div>
+			</div>
+		{/if}
+
+		<!-- Primary 4-Button Accessible Thumb Dock (All Targets >= 48px) -->
+		<nav aria-label="Mobile game actions" class="grid grid-cols-4 gap-2">
 			<button
 				type="button"
-				onclick={() => (roomBarOpen = !roomBarOpen)}
+				onclick={() => {
+					mobileMenuOpen = false;
+					roomBarOpen = !roomBarOpen;
+				}}
 				class={cn(
-					'flex min-h-11 flex-col items-center justify-center gap-0.5 text-[9px] uppercase',
+					'flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase',
 					roomBarOpen ? 'pixel-btn-ink' : 'pixel-btn'
 				)}
 			>
-				<PixelIcon name="home" class="size-3.5" />
+				<PixelIcon name="home" class="size-4" />
 				Room
 			</button>
+
 			<button
 				type="button"
-				onclick={() => openPhone(unreadChats > 0 ? 'stats' : phoneTab)}
-				class="pixel-btn-blue relative col-span-2 flex min-h-11 items-center justify-center gap-1.5 text-xs uppercase"
+				onclick={() => {
+					roomBarOpen = false;
+					mobileMenuOpen = false;
+					openPhone(unreadChats > 0 ? 'stats' : phoneTab);
+				}}
+				class="pixel-btn-blue relative flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase"
 			>
 				<PixelIcon name="smartphone" class="size-4" />
 				Phone
 				{#if unreadChats > 0}
-					<span class="metric-num bg-system-red px-1.5 py-0 text-[9px] text-white">
+					<span class="metric-num absolute top-1 right-1 bg-system-red px-1 text-[9px] leading-tight text-white">
 						{unreadChats}
 					</span>
 				{/if}
 			</button>
+
+			{#if currentHour >= 19}
+				<button
+					type="button"
+					disabled={busyAction !== null}
+					onclick={() => {
+						roomBarOpen = false;
+						mobileMenuOpen = false;
+						void handleSleepNight();
+					}}
+					class="pixel-btn-blue metric-num flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase disabled:opacity-45"
+				>
+					<PixelIcon name="moon" class="size-4" />
+					Sleep
+				</button>
+			{:else}
+				<button
+					type="button"
+					disabled={busyAction !== null}
+					onclick={() => {
+						roomBarOpen = false;
+						mobileMenuOpen = false;
+						void handleFastForward(1);
+					}}
+					class="pixel-btn metric-num flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase disabled:opacity-45"
+				>
+					{#if busyAction === 'ff:1'}
+						<Spinner class="size-4" />
+					{:else}
+						<PixelIcon name="play" class="size-4 text-primary" />
+					{/if}
+					Next Day
+				</button>
+			{/if}
+
 			<button
 				type="button"
-				aria-label={isMusicOn ? 'Pause lo-fi music' : 'Play lo-fi music'}
-				onclick={toggleMusic}
+				aria-label="More options"
+				onclick={() => {
+					roomBarOpen = false;
+					mobileMenuOpen = !mobileMenuOpen;
+				}}
 				class={cn(
-					'flex min-h-11 flex-col items-center justify-center gap-0.5 text-[9px] uppercase',
-					isMusicOn ? 'pixel-btn-blue' : 'pixel-btn'
+					'flex min-h-12 flex-col items-center justify-center gap-0.5 text-[10px] uppercase',
+					mobileMenuOpen ? 'pixel-btn-ink' : 'pixel-btn'
 				)}
 			>
-				<PixelIcon name="music" class="size-3.5" />
-				Lo-Fi
+				<PixelIcon name="menu" class="size-4" />
+				Menu
 			</button>
-			<button
-				type="button"
-				aria-label={isDark ? 'Light mode' : 'Dark mode'}
-				onclick={toggleTheme}
-				class="pixel-btn flex min-h-11 flex-col items-center justify-center gap-0.5 text-[9px] uppercase"
-			>
-				<PixelIcon name={isDark ? 'sun' : 'moon'} class="size-3.5" />
-				Theme
-			</button>
-			<button
-				type="button"
-				aria-label="Reset run"
-				onclick={() => void onResetRun()}
-				class="pixel-btn-red flex min-h-11 flex-col items-center justify-center gap-0.5 text-[9px] uppercase"
-			>
-				<PixelIcon name="reload" class="size-3.5" />
-				Reset
-			</button>
-		</div>
+		</nav>
 	</div>
 </div>
 
