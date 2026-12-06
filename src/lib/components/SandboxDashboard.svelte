@@ -2100,7 +2100,7 @@
 
 <!-- EXECUTIVE AUDIT SUMMARY MODAL (WITH LIVE TRAJECTORY CHART) -->
 <Dialog.Root bind:open={auditDialogOpen}>
-	<Dialog.Content class="pixel-panel max-w-xl">
+	<Dialog.Content class="pixel-panel max-w-xl gap-3 p-4 sm:p-5">
 		{#if activeAuditModal}
 			<Dialog.Header class="text-left">
 				<span class="metric-num apple-caption uppercase text-muted-foreground">
