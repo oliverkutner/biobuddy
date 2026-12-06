@@ -118,7 +118,6 @@
 			hipX: number;
 			limb: number;
 			headX: number;
-			shoulderOffset: number;
 		}
 	> = {
 		lean: {
@@ -127,8 +126,7 @@
 			torsoZ: 0.85,
 			hipX: 0.88,
 			limb: 0.87,
-			headX: 0.94,
-			shoulderOffset: 0.215
+			headX: 0.94
 		},
 		average: {
 			height: 1.0,
@@ -136,8 +134,7 @@
 			torsoZ: 1.0,
 			hipX: 1.0,
 			limb: 1.0,
-			headX: 1.0,
-			shoulderOffset: 0.24
+			headX: 1.0
 		},
 		plus: {
 			height: 0.99,
@@ -145,8 +142,7 @@
 			torsoZ: 1.26,
 			hipX: 1.22,
 			limb: 1.18,
-			headX: 1.08,
-			shoulderOffset: 0.285
+			headX: 1.08
 		},
 		compact: {
 			height: 0.87,
@@ -154,8 +150,7 @@
 			torsoZ: 0.98,
 			hipX: 0.98,
 			limb: 0.97,
-			headX: 1.01,
-			shoulderOffset: 0.235
+			headX: 1.01
 		}
 	};
 
@@ -195,32 +190,33 @@
 	}
 
 	// Scenario-specific retro pixel floors (all 6 profiles)
-	const floorTextures: Record<BudgetPreset, { light: THREE.DataTexture; dark: THREE.DataTexture }> = {
-		'broke-intern': {
-			light: makeCheckerTexture('#c4c7ce', '#b3b7bf'),
-			dark: makeCheckerTexture('#1e2028', '#171920')
-		},
-		'mid-burnout': {
-			light: makeCheckerTexture('#dcdce2', '#cfd0d8'),
-			dark: makeCheckerTexture('#24242c', '#1c1c23')
-		},
-		'credit-curious': {
-			light: makeCheckerTexture('#6e5c4e', '#5e4d40'),
-			dark: makeCheckerTexture('#1e1a1b', '#161314')
-		},
-		'night-shift': {
-			light: makeCheckerTexture('#9ea6b8', '#8d95a8'),
-			dark: makeCheckerTexture('#171b28', '#111420')
-		},
-		'suburban-parent': {
-			light: makeCheckerTexture('#d8c8b0', '#c8b69c'),
-			dark: makeCheckerTexture('#282420', '#1e1b18')
-		},
-		'nomad-minimalist': {
-			light: makeCheckerTexture('#e2e6ea', '#d3d8de'),
-			dark: makeCheckerTexture('#20242a', '#181c21')
-		}
-	};
+	const floorTextures: Record<BudgetPreset, { light: THREE.DataTexture; dark: THREE.DataTexture }> =
+		{
+			'broke-intern': {
+				light: makeCheckerTexture('#c4c7ce', '#b3b7bf'),
+				dark: makeCheckerTexture('#1e2028', '#171920')
+			},
+			'mid-burnout': {
+				light: makeCheckerTexture('#dcdce2', '#cfd0d8'),
+				dark: makeCheckerTexture('#24242c', '#1c1c23')
+			},
+			'credit-curious': {
+				light: makeCheckerTexture('#6e5c4e', '#5e4d40'),
+				dark: makeCheckerTexture('#1e1a1b', '#161314')
+			},
+			'night-shift': {
+				light: makeCheckerTexture('#9ea6b8', '#8d95a8'),
+				dark: makeCheckerTexture('#171b28', '#111420')
+			},
+			'suburban-parent': {
+				light: makeCheckerTexture('#d8c8b0', '#c8b69c'),
+				dark: makeCheckerTexture('#282420', '#1e1b18')
+			},
+			'nomad-minimalist': {
+				light: makeCheckerTexture('#e2e6ea', '#d3d8de'),
+				dark: makeCheckerTexture('#20242a', '#181c21')
+			}
+		};
 
 	// Low-poly 8-sided faceted LatheGeometry torso (PS1 / DS retro character proportions)
 	const torsoGeometry = (() => {
@@ -260,7 +256,6 @@
 		return geo;
 	})();
 
-
 	// Hair shells are cut from the head's own lathe profile (same 8 facets), inflated
 	// outward. Unlike a generic sphere cap, the head can never poke through.
 	const HEAD_PROFILE: [number, number][] = [
@@ -299,9 +294,18 @@
 	const SIDES_START = Math.PI / 3;
 	const SIDES_LENGTH = (Math.PI * 4) / 3;
 	const HAIR_SHELLS = {
-		tight: { crown: hairShell(1.025, 0.08), sides: hairShell(1.025, 0.0, SIDES_START, SIDES_LENGTH) },
-		short: { crown: hairShell(1.065, 0.085), sides: hairShell(1.065, 0.0, SIDES_START, SIDES_LENGTH) },
-		full: { crown: hairShell(1.085, 0.085), sides: hairShell(1.085, -0.02, SIDES_START, SIDES_LENGTH) },
+		tight: {
+			crown: hairShell(1.025, 0.08),
+			sides: hairShell(1.025, 0.0, SIDES_START, SIDES_LENGTH)
+		},
+		short: {
+			crown: hairShell(1.065, 0.085),
+			sides: hairShell(1.065, 0.0, SIDES_START, SIDES_LENGTH)
+		},
+		full: {
+			crown: hairShell(1.085, 0.085),
+			sides: hairShell(1.085, -0.02, SIDES_START, SIDES_LENGTH)
+		},
 		long: {
 			crown: hairShell(1.1, 0.08),
 			sides: hairShell(1.1, -0.125, Math.PI / 4, (Math.PI * 3) / 2)
@@ -356,6 +360,27 @@
 		pantsMeta.fit === 'long' || pantsMeta.fit === 'tight' ? pantsMeta.color : skinMat.skin
 	);
 	const legFit = $derived(pantsMeta.fit === 'tight' ? 0.9 : 1);
+	/**
+	 * Arm rig derived from the torso actually drawn (lathe radius 0.198 at shoulder
+	 * height, 0.168 at the hips, scaled by build and top bulk), so arms never sink
+	 * into a broad build or a puffer, and hands always clear the hips.
+	 */
+	const armRig = $derived.by(() => {
+		const bulk = topMeta.bulk;
+		const upperR = 0.046 * body.limb * (topMeta.sleeves === 'none' ? 0.94 : 1) * bulk;
+		const foreR = 0.039 * body.limb * bulk;
+		const handW = 0.058 * body.limb;
+		const torsoShoulder = 0.198 * body.torsoX * bulk;
+		const shoulderX = torsoShoulder + upperR * 0.55;
+		const upperLen = 0.25;
+		const foreLen = 0.22;
+		const reach = upperLen + foreLen + 0.04;
+		// Widest thing the hand passes: torso hem or the top of the thighs
+		const hipEdge = Math.max(0.168 * body.torsoX * bulk, 0.095 * body.hipX + 0.072 * body.limb);
+		const needed = hipEdge + handW * 0.5 + 0.012 - shoulderX;
+		const splay = Math.min(0.32, Math.max(0.07, Math.atan2(needed, reach)));
+		return { upperR, foreR, handW, handH: 0.072 * body.limb, shoulderX, upperLen, foreLen, splay };
+	});
 	const body = $derived.by(() => {
 		if (heightCm !== undefined || muscle !== undefined || bodyFat !== undefined) {
 			const hNorm = Math.max(0, Math.min(1, ((heightCm ?? 175) - 150) / 50));
@@ -367,8 +392,7 @@
 				torsoZ: 0.78 + mNorm * 0.16 + fNorm * 0.46,
 				hipX: 0.84 + mNorm * 0.12 + fNorm * 0.34,
 				limb: 0.82 + mNorm * 0.24 + fNorm * 0.24,
-				headX: 0.92 + fNorm * 0.18,
-				shoulderOffset: 0.2 + mNorm * 0.058 + fNorm * 0.048
+				headX: 0.92 + fNorm * 0.18
 			};
 		}
 		return BODY_SCALES[bodyType];
@@ -732,9 +756,7 @@
 			const headCenterY = 1.56 * body.height;
 			const aspect = cam instanceof THREE.PerspectiveCamera ? cam.aspect : 1;
 			const portraitZoomOut =
-				hasFurniture && aspect > 0 && aspect < 0.85
-					? Math.min(2.15, (0.85 - aspect) * 4.2)
-					: 0;
+				hasFurniture && aspect > 0 && aspect < 0.85 ? Math.min(2.15, (0.85 - aspect) * 4.2) : 0;
 			const fullCamZ = (hasFurniture ? 4.05 : 3.25) + portraitZoomOut;
 			const fullCamY = (hasFurniture ? 1.48 : 1.12) + portraitZoomOut * 0.16;
 			const fullTargetY = (hasFurniture ? 0.86 : 0.94) + portraitZoomOut * 0.04;
@@ -806,11 +828,23 @@
 
 <!-- Crisp Retro 3-Point Directional + Hemisphere Lighting (Dynamic Time-of-Day) -->
 <T.HemisphereLight
-	args={[isNight ? '#94a3b8' : '#ffffff', isDark || isNight ? '#1e2030' : '#cbd5e1', isNight ? 0.72 : isDark ? 1.0 : 1.25]}
+	args={[
+		isNight ? '#94a3b8' : '#ffffff',
+		isDark || isNight ? '#1e2030' : '#cbd5e1',
+		isNight ? 0.72 : isDark ? 1.0 : 1.25
+	]}
 />
-<T.DirectionalLight position={[2.6, 4.4, 3.6]} intensity={keyLightIntensity} color={keyLightColor} />
+<T.DirectionalLight
+	position={[2.6, 4.4, 3.6]}
+	intensity={keyLightIntensity}
+	color={keyLightColor}
+/>
 <T.DirectionalLight position={[-2.6, 2.0, 1.6]} intensity={isNight ? 0.4 : 0.65} color="#dbeafe" />
-<T.DirectionalLight position={[0, 2.4, -2.6]} intensity={isNight ? 0.35 : 0.55} color={windowGlowHex} />
+<T.DirectionalLight
+	position={[0, 2.4, -2.6]}
+	intensity={isNight ? 0.35 : 0.55}
+	color={windowGlowHex}
+/>
 
 <!-- RETRO PIXEL-3D ARCHITECTURAL STUDIO ROOM -->
 {#if showRoom}
@@ -1815,7 +1849,12 @@
 						<T.MeshToonMaterial color="#334155" gradientMap={toonGradient} />
 					</T.Mesh>
 					{#if lampOn}
-						<T.PointLight position={[0, 0.95, 0.05]} color="#86efac" intensity={0.95} distance={2.5} />
+						<T.PointLight
+							position={[0, 0.95, 0.05]}
+							color="#86efac"
+							intensity={0.95}
+							distance={2.5}
+						/>
 					{/if}
 				{:else if roomScenario === 'credit-curious'}
 					<!-- LEVERAGED BIO-FOUNDER: Matte-Black Standing Desk + Ultrawide + Ring Light + Mic -->
@@ -1850,7 +1889,12 @@
 						<T.MeshBasicMaterial color={lampOn ? '#fef08a' : '#e2e8f0'} />
 					</T.Mesh>
 					{#if lampOn}
-						<T.PointLight position={[-0.34, 1.04, 0.08]} color="#fef08a" intensity={1.15} distance={2.8} />
+						<T.PointLight
+							position={[-0.34, 1.04, 0.08]}
+							color="#fef08a"
+							intensity={1.15}
+							distance={2.8}
+						/>
 					{/if}
 					<!-- Podcast Boom Mic -->
 					<T.Mesh position={[0.32, 0.9, 0.08]} rotation={[0.25, 0, 0.3]}>
@@ -1906,10 +1950,18 @@
 						</T.Mesh>
 						<T.Mesh position={[0.02, 0.24, 0.02]} rotation={[0.25, 0, -0.2]}>
 							<T.CylinderGeometry args={[0.04, 0.085, 0.09, 6]} />
-							<T.MeshToonMaterial color={lampOn ? '#fde047' : '#64748b'} gradientMap={toonGradient} />
+							<T.MeshToonMaterial
+								color={lampOn ? '#fde047' : '#64748b'}
+								gradientMap={toonGradient}
+							/>
 						</T.Mesh>
 						{#if lampOn}
-							<T.PointLight position={[0.04, 0.18, 0.06]} color="#fde68a" intensity={1.15} distance={2.8} />
+							<T.PointLight
+								position={[0.04, 0.18, 0.06]}
+								color="#fde68a"
+								intensity={1.15}
+								distance={2.8}
+							/>
 						{/if}
 					</T.Group>
 					<T.Mesh position={[0, 0.42, 0.36]}>
@@ -2074,11 +2126,7 @@
 
 				<!-- DYNAMIC PIXEL SUPPLEMENT BOTTLES & STACK JARS ON TOP OF CUPBOARD -->
 				{@const bottleBaseY =
-					roomScenario === 'broke-intern'
-						? 0.78
-						: roomScenario === 'night-shift'
-							? 0.92
-							: 0.88}
+					roomScenario === 'broke-intern' ? 0.78 : roomScenario === 'night-shift' ? 0.92 : 0.88}
 				<!-- Always visible anchor bottle + protocol binder -->
 				<T.Mesh position={[-0.22, bottleBaseY + 0.075, 0.02]}>
 					<T.CylinderGeometry args={[0.042, 0.042, 0.15, 6]} />
@@ -2202,7 +2250,12 @@
 						<T.CylinderGeometry args={[0.11, 0.18, 0.24, 6]} />
 						<T.MeshBasicMaterial color="#fef08a" />
 					</T.Mesh>
-					<T.PointLight position={[-0.12, 1.5, 0.12]} color="#fde68a" intensity={1.1} distance={3.8} />
+					<T.PointLight
+						position={[-0.12, 1.5, 0.12]}
+						color="#fde68a"
+						intensity={1.1}
+						distance={3.8}
+					/>
 				</T.Group>
 			{/if}
 
@@ -2422,11 +2475,7 @@
 			{:else}
 				<T.Mesh position={[0, shoeMeta.kind === 'flat' ? 0.0 : 0.012, 0]}>
 					<T.BoxGeometry
-						args={[
-							0.105 * body.limb,
-							shoeMeta.kind === 'flat' ? 0.042 : 0.065,
-							0.17 * body.limb
-						]}
+						args={[0.105 * body.limb, shoeMeta.kind === 'flat' ? 0.042 : 0.065, 0.17 * body.limb]}
 					/>
 					<T.MeshToonMaterial color={shoeColor} gradientMap={toonGradient} />
 				</T.Mesh>
@@ -2509,6 +2558,74 @@
 			</T.Mesh>
 		{/if}
 	</T.Group>
+
+	{#snippet arm(side: number)}
+		<T.Group
+			position={[side * armRig.shoulderX, 0.48, 0]}
+			rotation={[
+				0.06 + side * walkSwing * 0.7 + (side < 0 ? actionArmLeftX : actionArmRightX),
+				0,
+				side * armRig.splay
+			]}
+		>
+			<!-- Shoulder cap -->
+			<T.Mesh>
+				<T.IcosahedronGeometry args={[armRig.upperR * 1.12, 0]} />
+				<T.MeshToonMaterial color={armUpperColor} gradientMap={toonGradient} />
+			</T.Mesh>
+			<!-- Upper arm -->
+			<T.Mesh position={[0, -armRig.upperLen / 2, 0]}>
+				<T.CylinderGeometry args={[armRig.upperR, armRig.upperR * 0.86, armRig.upperLen, 6]} />
+				<T.MeshToonMaterial color={armUpperColor} gradientMap={toonGradient} />
+			</T.Mesh>
+			{#if side < 0 && gearSet.has('cgm_patch')}
+				<!-- CGM glucose sensor on the outer upper arm -->
+				<T.Mesh
+					position={[-armRig.upperR * 1.02, -armRig.upperLen * 0.4, 0]}
+					rotation={[0, 0, Math.PI / 2]}
+				>
+					<T.CylinderGeometry args={[0.024, 0.024, 0.012, 8]} />
+					<T.MeshBasicMaterial color="#ffffff" />
+				</T.Mesh>
+			{/if}
+			<!-- Elbow pivot: forearm bends slightly forward -->
+			<T.Group position={[0, -armRig.upperLen, 0]} rotation={[-0.16, 0, 0]}>
+				<T.Mesh>
+					<T.IcosahedronGeometry args={[armRig.upperR * 0.9, 0]} />
+					<T.MeshToonMaterial color={armLowerColor} gradientMap={toonGradient} />
+				</T.Mesh>
+				<T.Mesh position={[0, -armRig.foreLen / 2, 0]}>
+					<T.CylinderGeometry args={[armRig.foreR, armRig.foreR * 0.82, armRig.foreLen, 6]} />
+					<T.MeshToonMaterial color={armLowerColor} gradientMap={toonGradient} />
+				</T.Mesh>
+				<!-- Blocky retro hand -->
+				<T.Mesh position={[0, -armRig.foreLen - armRig.handH * 0.42, 0.006]}>
+					<T.BoxGeometry args={[armRig.handW, armRig.handH, armRig.handW * 0.86]} />
+					<T.MeshToonMaterial color={skinMat.skin} gradientMap={toonGradient} />
+				</T.Mesh>
+				{#if side < 0 && gearSet.has('water_bottle')}
+					<!-- Hexagonal water bottle held in the left hand -->
+					<T.Group position={[-0.018, -armRig.foreLen - 0.04, 0.05]} rotation={[0.15, 0, 0.1]}>
+						<T.Mesh>
+							<T.CylinderGeometry args={[0.034, 0.034, 0.155, 6]} />
+							<T.MeshToonMaterial color="#38bdf8" gradientMap={toonGradient} />
+						</T.Mesh>
+						<T.Mesh position={[0, 0.09, 0]}>
+							<T.CylinderGeometry args={[0.02, 0.024, 0.03, 6]} />
+							<T.MeshToonMaterial color="#1e293b" gradientMap={toonGradient} />
+						</T.Mesh>
+					</T.Group>
+				{/if}
+				{#if side > 0 && gearSet.has('smart_ring')}
+					<!-- Chunky cyan smart ring -->
+					<T.Mesh position={[0.012, -armRig.foreLen - armRig.handH * 0.55, armRig.handW * 0.45]}>
+						<T.BoxGeometry args={[0.032, 0.02, 0.032]} />
+						<T.MeshBasicMaterial color="#38bdf8" />
+					</T.Mesh>
+				{/if}
+			</T.Group>
+		</T.Group>
+	{/snippet}
 
 	<!-- UPPER BODY (Stepped Retro Breathing, Sway, Action Squats & Fatigue Slouch) -->
 	<T.Group position={[0, 0.82 + breatheY + actionSquatY, 0]} rotation={[slouchPitch, 0, swayZ]}>
@@ -2605,74 +2722,9 @@
 			{/each}
 		{/if}
 
-		<!-- LEFT ARM -->
-		<T.Group position={[-body.shoulderOffset, 0.48, 0]} rotation={[0.06 - walkSwing * 0.7 + actionArmLeftX, 0, 0.1]}>
-			<T.Mesh>
-				<T.IcosahedronGeometry args={[0.058 * body.limb, 0]} />
-				<T.MeshToonMaterial color={armUpperColor} gradientMap={toonGradient} />
-			</T.Mesh>
-			<T.Mesh position={[0, -0.14, 0]}>
-				<T.CylinderGeometry args={[0.05 * body.limb, 0.042 * body.limb, 0.26, 6]} />
-				<T.MeshToonMaterial color={armUpperColor} gradientMap={toonGradient} />
-			</T.Mesh>
-			<!-- CGM Glucose Sensor Patch on Left Arm -->
-			{#if gearSet.has('cgm_patch')}
-				<T.Mesh position={[-0.052 * body.limb, -0.11, 0]} rotation={[0, 0, Math.PI / 2]}>
-					<T.CylinderGeometry args={[0.024, 0.024, 0.012, 8]} />
-					<T.MeshBasicMaterial color="#ffffff" />
-				</T.Mesh>
-			{/if}
-			<T.Mesh position={[0, -0.37, 0.025]} rotation={[-0.14, 0, 0]}>
-				<T.CylinderGeometry args={[0.04 * body.limb, 0.032 * body.limb, 0.24, 6]} />
-				<T.MeshToonMaterial color={armLowerColor} gradientMap={toonGradient} />
-			</T.Mesh>
-			<!-- Blocky Retro Left Hand -->
-			<T.Mesh position={[0, -0.5, 0.042]}>
-				<T.BoxGeometry args={[0.06 * body.limb, 0.075 * body.limb, 0.052 * body.limb]} />
-				<T.MeshToonMaterial color={skinMat.skin} gradientMap={toonGradient} />
-			</T.Mesh>
-			<!-- Hexagonal Water Bottle Held in Left Hand -->
-			{#if gearSet.has('water_bottle')}
-				<T.Group position={[-0.02, -0.52, 0.065]} rotation={[0.15, 0, 0.1]}>
-					<T.Mesh>
-						<T.CylinderGeometry args={[0.034, 0.034, 0.155, 6]} />
-						<T.MeshToonMaterial color="#38bdf8" gradientMap={toonGradient} />
-					</T.Mesh>
-					<T.Mesh position={[0, 0.09, 0]}>
-						<T.CylinderGeometry args={[0.02, 0.024, 0.03, 6]} />
-						<T.MeshToonMaterial color="#1e293b" gradientMap={toonGradient} />
-					</T.Mesh>
-				</T.Group>
-			{/if}
-		</T.Group>
-
-		<!-- RIGHT ARM -->
-		<T.Group position={[body.shoulderOffset, 0.48, 0]} rotation={[0.06 + walkSwing * 0.7 + actionArmRightX, 0, -0.1]}>
-			<T.Mesh>
-				<T.IcosahedronGeometry args={[0.058 * body.limb, 0]} />
-				<T.MeshToonMaterial color={armUpperColor} gradientMap={toonGradient} />
-			</T.Mesh>
-			<T.Mesh position={[0, -0.14, 0]}>
-				<T.CylinderGeometry args={[0.05 * body.limb, 0.042 * body.limb, 0.26, 6]} />
-				<T.MeshToonMaterial color={armUpperColor} gradientMap={toonGradient} />
-			</T.Mesh>
-			<T.Mesh position={[0, -0.37, 0.025]} rotation={[-0.14, 0, 0]}>
-				<T.CylinderGeometry args={[0.04 * body.limb, 0.032 * body.limb, 0.24, 6]} />
-				<T.MeshToonMaterial color={armLowerColor} gradientMap={toonGradient} />
-			</T.Mesh>
-			<!-- Blocky Retro Right Hand -->
-			<T.Mesh position={[0, -0.5, 0.042]}>
-				<T.BoxGeometry args={[0.06 * body.limb, 0.075 * body.limb, 0.052 * body.limb]} />
-				<T.MeshToonMaterial color={skinMat.skin} gradientMap={toonGradient} />
-			</T.Mesh>
-			<!-- Chunky Cyan Smart Ring -->
-			{#if gearSet.has('smart_ring')}
-				<T.Mesh position={[0.014, -0.515, 0.068]}>
-					<T.BoxGeometry args={[0.032, 0.02, 0.032]} />
-					<T.MeshBasicMaterial color="#38bdf8" />
-				</T.Mesh>
-			{/if}
-		</T.Group>
+		<!-- ARMS: shoulders sit on the torso's real edge, splayed just enough to clear the hips -->
+		{@render arm(-1)}
+		{@render arm(1)}
 
 		<!-- NECK -->
 		<T.Mesh position={[0, 0.61, 0]}>
@@ -2741,19 +2793,12 @@
 			</T.Group>
 
 			<!-- Crisp Blocky Eyebrows -->
-			<T.Mesh
-				position={[-0.046 * body.headX, 0.056, 0.124]}
-				rotation={[0, 0.12, browTilt]}
-			>
+			<T.Mesh position={[-0.046 * body.headX, 0.056, 0.124]} rotation={[0, 0.12, browTilt]}>
 				<T.BoxGeometry args={[0.044, 0.012, 0.012]} />
 				<T.MeshBasicMaterial color={hairHex} />
 			</T.Mesh>
 			<T.Mesh
-				position={[
-					0.046 * body.headX,
-					effectiveMood === 'skeptical' ? 0.066 : 0.056,
-					0.124
-				]}
+				position={[0.046 * body.headX, effectiveMood === 'skeptical' ? 0.066 : 0.056, 0.124]}
 				rotation={[0, -0.12, effectiveMood === 'skeptical' ? 0.16 : -browTilt]}
 			>
 				<T.BoxGeometry args={[0.044, 0.012, 0.012]} />
@@ -2812,7 +2857,10 @@
 			{/if}
 
 			<!-- HAIRSTYLES: shells share the head's facets, details sit on top -->
-			{#snippet shells(set: { crown: THREE.BufferGeometry; sides: THREE.BufferGeometry }, color: string)}
+			{#snippet shells(
+				set: { crown: THREE.BufferGeometry; sides: THREE.BufferGeometry },
+				color: string
+			)}
 				<T.Mesh geometry={set.crown}>
 					<T.MeshToonMaterial {color} gradientMap={toonGradient} side={THREE.DoubleSide} />
 				</T.Mesh>
