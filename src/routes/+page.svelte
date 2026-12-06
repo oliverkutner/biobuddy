@@ -72,7 +72,7 @@
 			mode: 'guest',
 			handle: `player_${guestSuffix}`,
 			consentBiologicalBackup: false,
-			consentAlgorithmicNudges: true
+			consentAlgorithmicNudges: false
 		};
 		const avatar: AvatarBuilderOutput = {
 			displayName: 'Alex',

@@ -37,22 +37,6 @@ export const FruitIdSignupSchema = v.object({
 		v.maxLength(24, 'Handle must be 24 characters or fewer.'),
 		v.regex(/^[a-z0-9._-]+$/i, 'Use only letters, numbers, dots, underscores, or hyphens.')
 	),
-	email: v.pipe(
-		v.string('Enter your FruitID email.'),
-		v.trim(),
-		v.nonEmpty('Enter your FruitID email.'),
-		v.email('Enter a valid email address (e.g. alex@fruitid.bio).')
-	),
-	password: v.pipe(
-		v.string('Create a FruitID password.'),
-		v.minLength(8, 'Password must be at least 8 characters.'),
-		v.check((val) => /[A-Z]/.test(val), 'Include at least 1 uppercase letter.'),
-		v.check((val) => /[0-9]/.test(val), 'Include at least 1 number.'),
-		v.check(
-			(val) => /[^A-Za-z0-9]/.test(val),
-			'Include at least 1 special character (!@#$) to ward off bio-hackers.'
-		)
-	),
 	consentBiologicalBackup: v.boolean(),
 	consentAlgorithmicNudges: v.boolean(),
 	acceptTerms: v.pipe(

@@ -77,7 +77,8 @@
 			`NET WORTH: ${fmtMoney(netWorth)}`,
 			`TROPHIES:  ${metaProfile.unlockedAchievements.length}/${ACHIEVEMENTS.length}`,
 			'================================',
-			'Sleep remains non-monetizable.'
+			'Sleep remains non-monetizable.',
+			'Satire. Not medical or financial advice.'
 		].join('\n');
 	}
 
@@ -96,7 +97,7 @@
 	function handleDownloadPng() {
 		const canvas = document.createElement('canvas');
 		canvas.width = 480;
-		canvas.height = 740;
+		canvas.height = 764;
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return;
 
@@ -172,6 +173,8 @@
 		ctx.fillStyle = '#52525b';
 		ctx.font = '12px "Departure Mono", monospace';
 		ctx.fillText('SLEEP REMAINS NON-MONETIZABLE', canvas.width / 2, 704);
+		ctx.font = '10px "Departure Mono", monospace';
+		ctx.fillText('SATIRE. NOT MEDICAL OR FINANCIAL ADVICE.', canvas.width / 2, 726);
 
 		const url = canvas.toDataURL('image/png');
 		const a = document.createElement('a');
@@ -286,6 +289,9 @@
 			</div>
 			<p class="mt-1.5 text-center text-[9px] uppercase text-[#52525b]">
 				Sleep remains stubbornly non-monetizable
+			</p>
+			<p class="mt-0.5 text-center text-[9px] uppercase text-[#52525b]">
+				Satire · Not medical or financial advice
 			</p>
 		</div>
 

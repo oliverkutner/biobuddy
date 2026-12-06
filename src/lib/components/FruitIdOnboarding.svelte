@@ -39,10 +39,8 @@
 		revalidate: 'input',
 		initialInput: {
 			handle: '',
-			email: '',
-			password: '',
-			consentBiologicalBackup: true,
-			consentAlgorithmicNudges: true,
+			consentBiologicalBackup: false,
+			consentAlgorithmicNudges: false,
 			acceptTerms: false
 		}
 	});
@@ -64,7 +62,7 @@
 				mode: 'guest',
 				handle: `player_${guestSuffix}`,
 				consentBiologicalBackup: false,
-				consentAlgorithmicNudges: true
+				consentAlgorithmicNudges: false
 			},
 			selectedPreset
 		);
@@ -242,61 +240,6 @@
 							{/snippet}
 						</Field>
 
-						<div class="grid gap-2.5 sm:grid-cols-2">
-							<Field of={signupForm} path={['email']}>
-								{#snippet children(field)}
-									<UiField.Field data-invalid={Boolean(field.errors) || undefined}>
-										<UiField.FieldLabel for="fruitid-email" class="text-[10px] uppercase text-muted-foreground">
-											Email
-										</UiField.FieldLabel>
-										<input
-											id="fruitid-email"
-											type="email"
-											name={field.props.name}
-											placeholder="name@fruitid.bio"
-											autocomplete="email"
-											value={field.input ?? ''}
-											aria-invalid={Boolean(field.errors) || undefined}
-											oninput={(e: Event & { currentTarget: HTMLInputElement }) =>
-												field.onInput(e.currentTarget.value)}
-											onblur={field.props.onblur}
-											onfocus={field.props.onfocus}
-											class="pixel-inset h-10 w-full px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground/70"
-										/>
-										{#if field.errors}
-											<UiField.FieldError>{field.errors[0]}</UiField.FieldError>
-										{/if}
-									</UiField.Field>
-								{/snippet}
-							</Field>
-
-							<Field of={signupForm} path={['password']}>
-								{#snippet children(field)}
-									<UiField.Field data-invalid={Boolean(field.errors) || undefined}>
-										<UiField.FieldLabel for="fruitid-password" class="text-[10px] uppercase text-muted-foreground">
-											Password
-										</UiField.FieldLabel>
-										<input
-											id="fruitid-password"
-											type="password"
-											name={field.props.name}
-											placeholder="8+ chars, upper, num"
-											autocomplete="new-password"
-											value={field.input ?? ''}
-											aria-invalid={Boolean(field.errors) || undefined}
-											oninput={(e: Event & { currentTarget: HTMLInputElement }) =>
-												field.onInput(e.currentTarget.value)}
-											onblur={field.props.onblur}
-											onfocus={field.props.onfocus}
-											class="pixel-inset h-10 w-full px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground/70"
-										/>
-										{#if field.errors}
-											<UiField.FieldError>{field.errors[0]}</UiField.FieldError>
-										{/if}
-									</UiField.Field>
-								{/snippet}
-							</Field>
-						</div>
 					</UiField.FieldGroup>
 
 					<UiField.FieldSet class="pixel-inset gap-0">
@@ -380,7 +323,7 @@
 			{/if}
 
 			<p class="apple-caption text-center text-muted-foreground lg:text-left">
-				Satirical parody. FruitID, PayLater365, BrainTok, InstaGlow &amp; LooksMaxx are fictional. Zero server accounts required.
+				Satirical parody. FruitID, PayLater365, BrainTok, InstaGlow &amp; LooksMaxx are fictional. Not medical or financial advice. Nothing leaves your device.
 			</p>
 		</div>
 	</div>

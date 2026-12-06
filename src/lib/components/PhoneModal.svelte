@@ -183,7 +183,7 @@
 		<div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 bg-background sm:rounded-[34px] sm:border sm:border-white/10">
 		<!-- Accessible Dialog Title & Description -->
 		<Dialog.Header class="sr-only">
-			<Dialog.Title>Biobuddy iPhone 18 Pro</Dialog.Title>
+			<Dialog.Title>Biobuddy fPhone</Dialog.Title>
 			<Dialog.Description>
 				Work shifts, shop for food deliveries and 3D gear, invest in stocks and crypto, view stats, friends, saves, and activity log.
 			</Dialog.Description>
@@ -1239,7 +1239,7 @@
 			<div
 				class="grid grid-cols-5 gap-1 rounded-2xl border border-border/25 bg-secondary/75 p-1"
 				role="tablist"
-				aria-label="iPhone apps"
+				aria-label="fPhone apps"
 			>
 				<button
 					type="button"
