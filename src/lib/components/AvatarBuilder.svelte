@@ -31,6 +31,7 @@
 		type HairStyle,
 		type Outfit,
 		type PrimaryGoal,
+		type Sex,
 		type SkinTone,
 		type StarterItemId
 	} from '#lib/schemas/onboarding.js';
@@ -73,6 +74,7 @@
 		initialInput: {
 			displayName: initialDisplayName,
 			bodyType: 'average' as BodyType,
+			sex: 'unspecified' as Sex,
 			heightCm: 175,
 			muscle: 45,
 			bodyFat: 35,
@@ -162,6 +164,12 @@
 		{ id: 'techvest', label: 'Vest' }
 	];
 
+	const SEXES: { id: Sex; label: string }[] = [
+		{ id: 'female', label: 'Female' },
+		{ id: 'male', label: 'Male' },
+		{ id: 'unspecified', label: 'Skip' }
+	];
+
 	const GOALS: { id: PrimaryGoal; label: string }[] = [
 		{ id: 'sleep', label: 'Sleep like a mammal' },
 		{ id: 'longevity', label: 'Outlive my enemies' },
@@ -207,6 +215,7 @@
 			const res = v.safeParse(AvatarStep1Schema, {
 				displayName: getInput(avatarForm, { path: ['displayName'] }),
 				bodyType: liveBodyType,
+				sex: getInput(avatarForm, { path: ['sex'] }),
 				heightCm: liveHeightCm,
 				muscle: liveMuscle,
 				bodyFat: liveBodyFat
@@ -433,6 +442,36 @@
 									<UiField.FieldError>{field.errors[0]}</UiField.FieldError>
 								{/if}
 							</UiField.Field>
+						{/snippet}
+					</Field>
+
+					<!-- Sex: only changes which advertisers target you -->
+					<Field of={avatarForm} path={['sex']}>
+						{#snippet children(field)}
+							<div class="flex flex-col gap-2">
+								<div class="flex items-center justify-between gap-2">
+									<span class="text-xs uppercase text-muted-foreground">Sex</span>
+									<span class="apple-caption text-muted-foreground">
+										Only changes which ads hunt you
+									</span>
+								</div>
+								<div class="grid grid-cols-3 gap-2" role="group" aria-label="Sex">
+									{#each SEXES as opt (opt.id)}
+										{@const selected = (field.input ?? 'unspecified') === opt.id}
+										<button
+											type="button"
+											aria-pressed={selected}
+											onclick={() => field.onInput(opt.id)}
+											class={cn(
+												'min-h-11 px-2 text-[11px] uppercase',
+												selected ? 'pixel-btn-blue' : 'pixel-btn'
+											)}
+										>
+											{opt.label}
+										</button>
+									{/each}
+								</div>
+							</div>
 						{/snippet}
 					</Field>
 

@@ -469,6 +469,19 @@ export function createInitialGameState(
 	return { state, initialSnapshot };
 }
 
+/** Why an advertiser targeted this player, or null if the card's audience rule doesn't match */
+export function adTargetReason(
+	card: NotificationCard,
+	avatar: Pick<GameState['avatar'], 'sex' | 'heightCm' | 'bodyFat'>
+): string | null {
+	const rule = card.audience;
+	if (!rule) return null;
+	if (rule.sex && avatar.sex !== rule.sex) return null;
+	if (rule.maxHeightCm !== undefined && (avatar.heightCm ?? 175) > rule.maxHeightCm) return null;
+	if (rule.minBodyFat !== undefined && (avatar.bodyFat ?? 35) < rule.minBodyFat) return null;
+	return rule.reason;
+}
+
 /**
  * Deterministic weighted notification feed based on body composition, cash/debt strain, and stress.
  */
@@ -495,6 +508,8 @@ export function getFeedNotifications(state: GameState, count = 4): NotificationC
 
 	const weighted = candidates.map((card) => {
 		let weight = card.bodyWeights[state.avatar.bodyType] ?? 1;
+		// Demographic targeting: the advertiser paid to find you specifically
+		if (adTargetReason(card, state.avatar)) weight *= 2.6;
 		if (state.cash < 150 && card.lowCashBoost) {
 			weight *= card.lowCashBoost;
 		}
@@ -552,7 +567,11 @@ export function getFeedNotifications(state: GameState, count = 4): NotificationC
 		pool.splice(chosenIdx, 1);
 	}
 
-	return picked;
+	// Disclose the targeting on the card itself ("Why you see this")
+	return picked.map((card) => {
+		const targetedReason = adTargetReason(card, state.avatar);
+		return targetedReason ? { ...card, targetedReason } : card;
+	});
 }
 
 export function applyDecision(

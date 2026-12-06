@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CompleteOnboardingOutput } from '#lib/schemas/onboarding.js';
 import {
+	adTargetReason,
 	applyDecision,
 	createInitialGameState,
 	fastForward,
@@ -25,6 +26,7 @@ function onboarding(
 		avatar: {
 			displayName: 'Test Subject',
 			bodyType: 'average',
+			sex: 'unspecified',
 			heightCm: 175,
 			muscle: 45,
 			bodyFat: 35,
@@ -244,5 +246,41 @@ describe('turn-based hours', () => {
 		const base = newRun();
 		expect(needWarning({ ...base, energy: 40 }, { ...base, energy: 20 })).not.toBeNull();
 		expect(needWarning({ ...base, energy: 20 }, { ...base, energy: 18 })).toBeNull();
+	});
+});
+
+describe('ad targeting', () => {
+	const card = (id: string) => {
+		const found = NOTIFICATION_MAP.get(id);
+		if (!found) throw new Error(`missing card ${id}`);
+		return found;
+	};
+
+	it('targets short players with height ads and discloses why', () => {
+		const short = { sex: 'unspecified' as const, heightCm: 162, bodyFat: 30 };
+		const tall = { ...short, heightCm: 185 };
+		expect(adTargetReason(card('heightmaxx-insoles'), short)).toMatch(/170 cm/);
+		expect(adTargetReason(card('heightmaxx-insoles'), tall)).toBeNull();
+	});
+
+	it('only targets the advertised sex; unspecified dodges both', () => {
+		const male = { sex: 'male' as const, heightCm: 180, bodyFat: 30 };
+		const none = { ...male, sex: 'unspecified' as const };
+		expect(adTargetReason(card('looksmaxx-jaw-chisel'), male)).not.toBeNull();
+		expect(adTargetReason(card('looksmaxx-jaw-chisel'), none)).toBeNull();
+		expect(adTargetReason(card('detox-flat-tummy-tea'), male)).toBeNull();
+	});
+
+	it('targeted ads show up more often in the feed', () => {
+		const count = (heightCm: number) => {
+			let hits = 0;
+			for (let i = 0; i < 60; i++) {
+				const s = newRun(`run_${i}`);
+				const st = { ...s, avatar: { ...s.avatar, heightCm } };
+				if (getFeedNotifications(st, 4).some((c) => c.id === 'heightmaxx-insoles')) hits++;
+			}
+			return hits;
+		};
+		expect(count(160)).toBeGreaterThan(count(190));
 	});
 });

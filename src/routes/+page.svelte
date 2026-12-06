@@ -83,6 +83,7 @@
 		const avatar: AvatarBuilderOutput = {
 			displayName: 'Alex',
 			bodyType: 'average',
+			sex: 'unspecified',
 			heightCm: 175,
 			muscle: 48,
 			bodyFat: 30,

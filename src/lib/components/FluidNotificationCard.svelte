@@ -194,6 +194,12 @@
 				</div>
 				<h3 class="line-clamp-2 text-xs leading-snug text-foreground">{card.title}</h3>
 				<p class="apple-caption line-clamp-2 leading-snug text-muted-foreground">{card.body}</p>
+				{#if card.targetedReason}
+					<p class="text-[10px] leading-snug text-system-red">
+						<span class="uppercase">Why you see this:</span>
+						{card.targetedReason}
+					</p>
+				{/if}
 				{#if onInspect}
 					<button
 						type="button"

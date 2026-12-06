@@ -441,6 +441,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteStress: 4,
 		payLaterEligible: true,
 		visualTag: 'supplement_clutter',
+		audience: { minBodyFat: 50, reason: 'Body-fat slider above 50. They bid extra for your doubts.' },
 		bodyWeights: { lean: 0.35, average: 1.0, plus: 3.1, compact: 0.6 },
 		adoptLabel: 'Subscribe ($245)',
 		dismissLabel: 'Block Tele-Grift'
@@ -465,6 +466,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteStress: 7,
 		payLaterEligible: true,
 		visualTag: 'cgm_patch',
+		audience: { minBodyFat: 45, reason: 'Body-fat slider above 45. Bananas are now a threat.' },
 		bodyWeights: { lean: 0.9, average: 1.6, plus: 2.5, compact: 0.8 },
 		adoptLabel: 'Patch Up ($115)',
 		dismissLabel: 'Eat Banana in Peace'
@@ -489,6 +491,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteStress: 5,
 		payLaterEligible: true,
 		visualTag: 'jaw_trainer',
+		audience: { sex: 'male', reason: 'Segment: men 18–45 who own a ring light.' },
 		bodyWeights: { lean: 1.3, average: 0.9, plus: 0.7, compact: 3.2 },
 		adoptLabel: 'Chisel Jaw ($68)',
 		dismissLabel: 'Keep Normal Face'
@@ -511,6 +514,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		stressPerDay: 0.36,
 		acuteEnergy: 4,
 		payLaterEligible: true,
+		audience: { maxHeightCm: 170, reason: 'Height under 170 cm. They measured you from your profile pic.' },
 		bodyWeights: { lean: 0.8, average: 0.6, plus: 0.5, compact: 3.4 },
 		adoptLabel: 'Elevate ($175)',
 		dismissLabel: 'Embrace Gravity'
@@ -583,6 +587,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteEnergy: 8,
 		payLaterEligible: true,
 		visualTag: 'supplement_clutter',
+		audience: { sex: 'male', reason: 'Segment: men who say "alpha" unironically.' },
 		bodyWeights: { lean: 2.8, average: 1.1, plus: 0.7, compact: 1.5 },
 		adoptLabel: 'Go Primal ($92)',
 		dismissLabel: 'Keep Cooked Food'
@@ -607,6 +612,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteStress: 5,
 		payLaterEligible: true,
 		visualTag: 'ice_tub',
+		audience: { sex: 'male', reason: 'Segment: men who narrate their own mornings.' },
 		bodyWeights: { lean: 1.6, average: 1.4, plus: 0.9, compact: 1.5 },
 		adoptLabel: 'Install Plunge ($460)',
 		dismissLabel: 'Respect Floor Load'
@@ -630,6 +636,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteVitality: 3,
 		payLaterEligible: true,
 		visualTag: 'red_light',
+		audience: { sex: 'female', reason: 'Segment: women aged "any" with a skincare tab open.' },
 		bodyWeights: { lean: 1.3, average: 1.4, plus: 1.4, compact: 1.6 },
 		adoptLabel: 'Glow Red ($340)',
 		dismissLabel: 'Use Sunscreen'
@@ -655,6 +662,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteStress: 6,
 		payLaterEligible: false,
 		visualTag: 'supplement_clutter',
+		audience: { sex: 'female', reason: 'Segment: women who have ever stood near a mirror.' },
 		bodyWeights: { lean: 0.5, average: 1.1, plus: 2.9, compact: 0.7 },
 		adoptLabel: 'Flush Toxins ($58)',
 		dismissLabel: 'Trust My Liver'
@@ -703,6 +711,7 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 		acuteStress: -2,
 		payLaterEligible: true,
 		visualTag: 'supplement_clutter',
+		audience: { sex: 'female', reason: 'Segment: tired women. That is the whole segment.' },
 		bodyWeights: { lean: 1.2, average: 1.8, plus: 1.4, compact: 1.1 },
 		highStressBoost: 1.7,
 		adoptLabel: 'Sip Fungus ($64)',

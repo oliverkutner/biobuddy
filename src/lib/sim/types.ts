@@ -59,6 +59,16 @@ export interface NotificationCard {
 	visualTag?: VisualGearTag;
 	/** Relative feed weights per body composition */
 	bodyWeights: Record<BodyType, number>;
+	/** Advertiser targeting: matching players see this ad far more, with the reason disclosed */
+	audience?: {
+		sex?: 'female' | 'male';
+		maxHeightCm?: number;
+		minBodyFat?: number;
+		/** Shown on the card as "Why you see this" */
+		reason: string;
+	};
+	/** Set by the feed when the audience rule matched this player */
+	targetedReason?: string;
 	/** Optional trigger bias when cash is low or stress is high */
 	lowCashBoost?: number;
 	highStressBoost?: number;

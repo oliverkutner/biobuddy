@@ -5,6 +5,9 @@ export const BodyTypeSchema = v.picklist(
 	'Select a body composition to calibrate your algorithm.'
 );
 
+// Only used for ad targeting satire: it changes which grifts hunt you, never your stats
+export const SexSchema = v.picklist(['female', 'male', 'unspecified']);
+
 export const SkinToneSchema = v.picklist(['porcelain', 'warm', 'olive', 'caramel', 'deep']);
 export const HairStyleSchema = v.picklist(['messy', 'buzz', 'bob', 'bun', 'curly']);
 export const HairColorSchema = v.picklist(['espresso', 'chestnut', 'blonde', 'copper', 'silver']);
@@ -56,6 +59,7 @@ export const AvatarStep1Schema = v.object({
 		v.maxLength(24, 'Keep display name under 24 characters.')
 	),
 	bodyType: BodyTypeSchema,
+	sex: v.optional(SexSchema, 'unspecified'),
 	heightCm: v.optional(v.pipe(v.number(), v.minValue(150), v.maxValue(200)), 175),
 	muscle: v.optional(v.pipe(v.number(), v.minValue(0), v.maxValue(100)), 45),
 	bodyFat: v.optional(v.pipe(v.number(), v.minValue(0), v.maxValue(100)), 35)
@@ -118,6 +122,7 @@ export const CompleteOnboardingSchema = v.object({
 });
 
 export type BodyType = v.InferOutput<typeof BodyTypeSchema>;
+export type Sex = v.InferOutput<typeof SexSchema>;
 export type SkinTone = v.InferOutput<typeof SkinToneSchema>;
 export type HairStyle = v.InferOutput<typeof HairStyleSchema>;
 export type HairColor = v.InferOutput<typeof HairColorSchema>;
