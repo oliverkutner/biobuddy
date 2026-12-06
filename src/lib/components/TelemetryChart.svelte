@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { LineChart } from 'layerchart';
 	import * as Chart from '#lib/components/ui/chart/index.js';
-	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import type { TelemetryPoint } from '#lib/sim/types.js';
+	import { cn } from '#lib/utils.js';
 
 	interface Props {
 		snapshots: TelemetryPoint[];
@@ -13,9 +13,9 @@
 	let mode = $state<'biometrics' | 'finance'>('biometrics');
 
 	const biometricConfig = {
-		vitality: { label: 'Vitality', color: 'var(--chart-1)' },
+		vitality: { label: 'Health', color: 'var(--chart-1)' },
 		energy: { label: 'Energy', color: 'var(--chart-2)' },
-		stress: { label: 'Stress / Cortisol', color: 'var(--chart-4)' }
+		stress: { label: 'Stress', color: 'var(--chart-4)' }
 	} satisfies Chart.ChartConfig;
 
 	const financeConfig = {
@@ -37,36 +37,41 @@
 
 <div class="flex flex-col gap-3">
 	<div class="flex flex-wrap items-center justify-between gap-2">
-		<div class="metric-num apple-caption text-muted-foreground">
-			{snapshots.length} checkpoints
+		<div class="metric-num apple-caption uppercase text-muted-foreground">
+			{snapshots.length} Checkpoints
 		</div>
-		<ToggleGroup.Root
-			type="single"
-			variant="outline"
-			size="sm"
-			value={mode}
-			onValueChange={(val: string) => {
-				if (val === 'biometrics' || val === 'finance') mode = val;
-			}}
-			class="rounded-none border border-border bg-card p-0"
-		>
-			<ToggleGroup.Item value="biometrics" class="rounded-none border-0 px-3">
+		<div class="flex items-center gap-1">
+			<button
+				type="button"
+				onclick={() => (mode = 'biometrics')}
+				class={cn(
+					'px-2.5 py-1 text-[10px] uppercase',
+					mode === 'biometrics' ? 'pixel-btn-blue' : 'pixel-btn'
+				)}
+			>
 				Biometrics
-			</ToggleGroup.Item>
-			<ToggleGroup.Item value="finance" class="rounded-none border-0 px-3">
-				Cash vs. Debt
-			</ToggleGroup.Item>
-		</ToggleGroup.Root>
+			</button>
+			<button
+				type="button"
+				onclick={() => (mode = 'finance')}
+				class={cn(
+					'px-2.5 py-1 text-[10px] uppercase',
+					mode === 'finance' ? 'pixel-btn-blue' : 'pixel-btn'
+				)}
+			>
+				Cash vs Debt
+			</button>
+		</div>
 	</div>
 
 	{#if mode === 'biometrics'}
-		<Chart.Container config={biometricConfig} class="h-64 w-full aspect-auto">
+		<Chart.Container config={biometricConfig} class="h-56 w-full aspect-auto">
 			<LineChart
 				data={chartData}
 				x="day"
 				yDomain={[0, 100]}
 				series={[
-					{ key: 'vitality', label: 'Vitality', color: 'var(--color-vitality)' },
+					{ key: 'vitality', label: 'Health', color: 'var(--color-vitality)' },
 					{ key: 'energy', label: 'Energy', color: 'var(--color-energy)' },
 					{ key: 'stress', label: 'Stress', color: 'var(--color-stress)' }
 				]}
@@ -86,7 +91,7 @@
 			</LineChart>
 		</Chart.Container>
 	{:else}
-		<Chart.Container config={financeConfig} class="h-64 w-full aspect-auto">
+		<Chart.Container config={financeConfig} class="h-56 w-full aspect-auto">
 			<LineChart
 				data={chartData}
 				x="day"

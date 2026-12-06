@@ -182,11 +182,23 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="pixel-panel max-w-sm">
-		<Dialog.Header class="sr-only">
-			<Dialog.Title>Biobuddy Life Receipt</Dialog.Title>
-			<Dialog.Description>Shareable thermal receipt summary of your current run.</Dialog.Description>
-		</Dialog.Header>
+	<Dialog.Content showCloseButton={false} class="pixel-panel max-w-sm">
+		<div class="flex items-center justify-between gap-2">
+			<Dialog.Header class="text-left">
+				<Dialog.Title class="apple-title text-sm uppercase">Life Receipt</Dialog.Title>
+				<Dialog.Description class="sr-only">
+					Shareable thermal receipt summary of your current run.
+				</Dialog.Description>
+			</Dialog.Header>
+			<button
+				type="button"
+				aria-label="Close receipt"
+				onclick={() => (open = false)}
+				class="pixel-btn flex size-8 shrink-0 items-center justify-center"
+			>
+				<PixelIcon name="close" class="size-3.5" />
+			</button>
+		</div>
 
 		<!-- Crisp Thermal Paper Receipt -->
 		<div class="border-2 border-border bg-white p-4 text-[#111113]">

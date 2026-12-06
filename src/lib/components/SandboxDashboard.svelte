@@ -2037,7 +2037,7 @@
 <!-- PROTOCOL STACK CUPBOARD DRAWER (Opened by clicking the 3D Cupboard/Shelf in the Room) -->
 <Sheet.Root bind:open={routineSheetOpen}>
 	<Sheet.Content side="right" class="pixel-panel p-5">
-		<Sheet.Header class="p-0 text-left">
+		<Sheet.Header class="p-0 pr-10 text-left">
 			<Sheet.Title class="apple-title flex items-center gap-2 uppercase">
 				<PixelIcon name="archive" class="size-4 text-primary" />
 				{roomObjectsMap.shelf.name}
@@ -2102,11 +2102,11 @@
 <Dialog.Root bind:open={auditDialogOpen}>
 	<Dialog.Content class="pixel-panel max-w-xl gap-3 p-4 sm:p-5">
 		{#if activeAuditModal}
-			<Dialog.Header class="text-left">
+			<Dialog.Header class="pr-10 text-left">
 				<span class="metric-num apple-caption uppercase text-muted-foreground">
 					Day {activeAuditModal.dayStart} → Day {activeAuditModal.dayEnd} · {activeAuditModal.verdict}
 				</span>
-				<Dialog.Title class="apple-title pt-0.5">{activeAuditModal.headline}</Dialog.Title>
+				<Dialog.Title class="apple-title pt-0.5 uppercase">{activeAuditModal.headline}</Dialog.Title>
 			</Dialog.Header>
 
 			<div class="grid grid-cols-3 gap-2">
@@ -2171,7 +2171,7 @@
 	}}
 >
 	<Dialog.Content class="pixel-panel max-w-md">
-		<Dialog.Header class="text-left">
+		<Dialog.Header class="pr-10 text-left">
 			<span class="text-[10px] uppercase text-primary">{scenarioTitle}</span>
 			<Dialog.Title class="apple-title pt-0.5 uppercase">
 				{storyProgress.story.chapterTitle}
@@ -2279,7 +2279,7 @@
 						? storyProgress.story.loseBurnoutEpilogue
 						: storyProgress.story.loseDeadlineEpilogue}
 
-		<Dialog.Header class="text-left">
+		<Dialog.Header class="pr-10 text-left">
 			<div class="flex items-center gap-2">
 				<span
 					class={cn(
@@ -2386,10 +2386,10 @@
 				inspectedToast.upfrontCost <= 0 || game.cash >= inspectedToast.upfrontCost}
 			{@const showBsXray = (game.bsImmunity ?? 0) >= 40 && inspectedToast.category === 'grift'}
 
-			<!-- Top Navigation & Close Row (Cleanly Aligned, Zero Overlap) -->
+			<!-- Top Navigation & Close Row (Balanced & Consistent With Global Close Button) -->
 			<div class="flex items-center justify-between gap-2 border-b border-border/25 pb-2.5">
-				{#if orderedToasts.length > 1}
-					<div class="flex items-center gap-1.5">
+				<div class="flex items-center gap-1.5">
+					{#if orderedToasts.length > 1}
 						<button
 							type="button"
 							onclick={() => stepInspectedToast(-1)}
@@ -2398,6 +2398,9 @@
 							<PixelIcon name="chevron-left" class="size-3" />
 							Prev
 						</button>
+						<span class="metric-num px-1 text-[10px] uppercase text-muted-foreground">
+							{safeInspectIdx + 1}/{orderedToasts.length}
+						</span>
 						<button
 							type="button"
 							onclick={() => stepInspectedToast(1)}
@@ -2406,15 +2409,12 @@
 							Next
 							<PixelIcon name="chevron-right" class="size-3" />
 						</button>
-					</div>
-					<span class="metric-num text-[10px] uppercase text-muted-foreground">
-						Alert {safeInspectIdx + 1} / {orderedToasts.length}
-					</span>
-				{:else}
-					<span class="metric-num text-[10px] uppercase text-muted-foreground">
-						Alert 1 / 1
-					</span>
-				{/if}
+					{:else}
+						<span class="metric-num text-[10px] uppercase text-muted-foreground">
+							Alert 1 / 1
+						</span>
+					{/if}
+				</div>
 				<button
 					type="button"
 					aria-label="Close message"
@@ -2575,7 +2575,7 @@
 <!-- MID-RUN 3D MIRROR / WARDROBE EDITOR MODAL -->
 <Dialog.Root bind:open={mirrorDialogOpen}>
 	<Dialog.Content class="pixel-panel max-w-md">
-		<Dialog.Header class="text-left">
+		<Dialog.Header class="pr-10 text-left">
 			<Dialog.Title class="apple-title flex items-center gap-2 uppercase">
 				<PixelIcon name="user" class="size-4 text-primary" />
 				Mirror &amp; Wardrobe
@@ -2682,7 +2682,7 @@
 <!-- KEYBOARD SHORTCUTS & CONTROLS HELP MODAL -->
 <Dialog.Root bind:open={shortcutsOpen}>
 	<Dialog.Content class="pixel-panel max-w-sm">
-		<Dialog.Header class="text-left">
+		<Dialog.Header class="pr-10 text-left">
 			<Dialog.Title class="apple-title uppercase">Controls &amp; Shortcuts</Dialog.Title>
 			<Dialog.Description>
 				Click any 3D object in your room (or use the Room button) to care for needs and earn cash.
