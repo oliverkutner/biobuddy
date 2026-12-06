@@ -6,7 +6,9 @@ import {
 	BUDGET_PRESETS,
 	NOTIFICATION_DECK,
 	NOTIFICATION_MAP,
-	STARTER_ITEMS
+	STARTER_ITEMS,
+	BIO_BACKUP_DAILY_DIVIDEND,
+	GOAL_PERKS
 } from './deck';
 import { getCareerInfo, pickDilemmaForDay, rollMarketNews } from './events';
 import { hashStringToSeed, nextRand } from './rng';
@@ -365,6 +367,7 @@ export function createInitialGameState(
 	opts: { dailySeed?: string } = {}
 ): { state: GameState; initialSnapshot: TelemetryPoint } {
 	const bodyMeta = BODY_TYPE_META[input.avatar.bodyType];
+	const goalPerk = GOAL_PERKS[input.avatar.primaryGoal];
 	const budgetMeta = BUDGET_PRESETS[input.avatar.budgetPreset];
 
 	const starterHabits: ActiveHabit[] = input.avatar.starterItems.map((itemId) => {
@@ -418,10 +421,10 @@ export function createInitialGameState(
 		displayName: input.avatar.displayName,
 		avatar: input.avatar,
 		day: 1,
-		vitality: bodyMeta.startingVitality,
-		energy: bodyMeta.startingEnergy,
-		stress: bodyMeta.startingStress,
-		cash: budgetMeta.startingCash,
+		vitality: Math.min(100, bodyMeta.startingVitality + goalPerk.vitality),
+		energy: Math.min(100, bodyMeta.startingEnergy + goalPerk.energy),
+		stress: Math.max(0, bodyMeta.startingStress + goalPerk.stress),
+		cash: budgetMeta.startingCash + goalPerk.cash,
 		debt: budgetMeta.startingDebt,
 		debtApr: budgetMeta.debtApr,
 		dailyIncome: budgetMeta.dailyIncome,
@@ -440,7 +443,7 @@ export function createInitialGameState(
 		market: createInitialMarketState(rngSeed),
 		weather: 'sunny',
 		relationships: createInitialRelationships(),
-		bioAge: 30.0,
+		bioAge: 30.0 + goalPerk.bioAge,
 		flowStreak: 0,
 		bsImmunity: 0,
 		projectProgress: 0,
@@ -449,6 +452,7 @@ export function createInitialGameState(
 		clearedActCheckpoints: [],
 		hardcoreMode: false,
 		nudgesConsent: input.account.consentAlgorithmicNudges ?? false,
+		bioBackupConsent: input.account.consentBiologicalBackup ?? false,
 		dailySeed: opts.dailySeed,
 		status: 'active'
 	};
@@ -524,6 +528,8 @@ export function getFeedNotifications(state: GameState, count = 4): NotificationC
 			if (isLateNight) weight *= 1.65;
 			// You consented to "algorithmic nudges" on Day 1. The algorithm remembers.
 			if (state.nudgesConsent) weight *= 1.5;
+			// You sold your sleep data. Advertisers know exactly when you're too tired to say no.
+			if (state.bioBackupConsent && state.energy < 40) weight *= 1.6;
 			// Escalations are the algorithm's favourite: it knows you already bought in
 			if (card.requiresHabit) weight *= 2.2;
 		}
@@ -1246,8 +1252,13 @@ export function fastForward(
 		state.totalSpentOnGrifts = round2(state.totalSpentOnGrifts + griftDailyCost);
 
 		const passiveProjectPay = state.projectShipped ? storyMeta.projectPassivePay : 0;
+		const dataDividend = state.bioBackupConsent ? BIO_BACKUP_DAILY_DIVIDEND : 0;
 		const netDailyCash =
-			state.dailyIncome + passiveProjectPay - effectiveLivingCost - recurringHabitCost;
+			state.dailyIncome +
+			passiveProjectPay +
+			dataDividend -
+			effectiveLivingCost -
+			recurringHabitCost;
 		let billsToday = 0;
 		const hcMult = state.hardcoreMode ? 1.4 : 1;
 		if (state.day % billSchedule.utilityIntervalDays === 0) {

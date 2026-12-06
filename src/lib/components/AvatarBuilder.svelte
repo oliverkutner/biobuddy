@@ -35,9 +35,15 @@
 		type SkinTone,
 		type StarterItemId
 	} from '#lib/schemas/onboarding.js';
-	import { BODY_TYPE_META, BUDGET_PRESETS, STARTER_ITEMS } from '#lib/sim/deck.js';
+	import {
+		BIO_BACKUP_DAILY_DIVIDEND,
+		BODY_TYPE_META,
+		BUDGET_PRESETS,
+		GOAL_PERKS,
+		STARTER_ITEMS
+	} from '#lib/sim/deck.js';
 	import { getRoomObjectsForPreset } from '#lib/sim/engine.js';
-	import type { VisualGearTag } from '#lib/sim/types.js';
+	import type { RunOptions, VisualGearTag } from '#lib/sim/types.js';
 	import { cn } from '#lib/utils.js';
 
 	interface Props {
@@ -46,7 +52,7 @@
 		isSubmitting: boolean;
 		serverError: string | null;
 		onBackToAccount: () => void;
-		onComplete: (avatar: AvatarBuilderOutput, hardcoreMode: boolean) => Promise<void> | void;
+		onComplete: (avatar: AvatarBuilderOutput, options: RunOptions) => Promise<void> | void;
 	}
 
 	let {
@@ -62,9 +68,13 @@
 	let manualZoom = $state<'auto' | 'full' | 'closeup'>('auto');
 	let focusZone = $state<'room' | 'face'>('room');
 	let hardcoreMode = $state(false);
+	let consentNudges = $state(false);
+	let consentBioBackup = $state(false);
 
 	const initialDisplayName = untrack(() =>
-		accountHandle === 'guest_subject' ? 'Alex' : accountHandle
+		accountHandle === 'guest_subject' || accountHandle.startsWith('player_')
+			? 'Alex'
+			: accountHandle
 	);
 
 	const avatarForm = createForm({
@@ -169,6 +179,23 @@
 		{ id: 'male', label: 'Male' },
 		{ id: 'unspecified', label: 'Skip' }
 	];
+
+	const terms = $derived([
+		{
+			id: 'bio',
+			title: 'Biological Backup',
+			effect: `+$${BIO_BACKUP_DAILY_DIVIDEND}/day data dividend · ads hunt you harder when you're tired`,
+			on: consentBioBackup,
+			toggle: () => (consentBioBackup = !consentBioBackup)
+		},
+		{
+			id: 'nudges',
+			title: 'Algorithmic Nudges',
+			effect: 'Grift ads ×1.5. Upside: a free trial of nothing.',
+			on: consentNudges,
+			toggle: () => (consentNudges = !consentNudges)
+		}
+	]);
 
 	const GOALS: { id: PrimaryGoal; label: string }[] = [
 		{ id: 'sleep', label: 'Sleep like a mammal' },
@@ -292,7 +319,11 @@
 				muscle: liveMuscle,
 				bodyFat: liveBodyFat
 			},
-			hardcoreMode
+			{
+				hardcoreMode,
+				consentAlgorithmicNudges: consentNudges,
+				consentBiologicalBackup: consentBioBackup
+			}
 		);
 	};
 </script>
@@ -302,14 +333,14 @@
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<div class="flex items-center gap-2">
 			<PixelIcon name="user" class="size-5 text-primary" />
-			<h1 class="apple-title uppercase text-foreground">Create Subject</h1>
+			<h1 class="apple-title uppercase text-foreground">Create Your Character</h1>
 		</div>
 
 		<nav aria-label="Setup steps" class="flex flex-wrap items-center gap-1.5">
 			{#each [
-				{ n: 1 as const, label: '1. Body & Room' },
-				{ n: 2 as const, label: '2. Style & Gear' },
-				{ n: 3 as const, label: '3. Start' }
+				{ n: 1 as const, label: '1. Body' },
+				{ n: 2 as const, label: '2. Look & Gear' },
+				{ n: 3 as const, label: '3. Goal & Terms' }
 			] as item (item.n)}
 				<button
 					type="button"
@@ -560,50 +591,6 @@
 							{activeBodyMeta.algorithmBias}
 						</p>
 					</div>
-
-					<!-- 6 Life Scenarios & 3D Rooms -->
-					<Field of={avatarForm} path={['budgetPreset']}>
-						{#snippet children(field)}
-							<UiField.Field>
-								<UiField.FieldLabel class="text-xs uppercase text-muted-foreground">
-									Life Scenario & Starting 3D Room (6 Profiles)
-								</UiField.FieldLabel>
-								<div class="grid gap-2 sm:grid-cols-2">
-									{#each Object.values(BUDGET_PRESETS) as preset (preset.id)}
-										{@const selected = field.input === preset.id}
-										<button
-											type="button"
-											aria-pressed={selected}
-											onclick={() => {
-												field.onInput(preset.id);
-												focusZone = 'room';
-												manualZoom = 'full';
-											}}
-											class={cn(
-												'flex min-h-16 flex-col justify-between gap-1 px-3 py-2 text-left',
-												selected ? 'pixel-btn-blue' : 'pixel-btn'
-											)}
-										>
-											<div class="flex items-baseline justify-between gap-2">
-												<span class="text-xs uppercase">{preset.title}</span>
-												<span class="metric-num shrink-0 text-[11px]">
-													${preset.startingCash}
-													{#if preset.startingDebt > 0}
-														<span class={selected ? 'text-white/90' : 'text-system-red'}>
-															/-${preset.startingDebt}
-														</span>
-													{/if}
-												</span>
-											</div>
-											<span class="apple-caption line-clamp-2 opacity-85">
-												{preset.subtitle}
-											</span>
-										</button>
-									{/each}
-								</div>
-							</UiField.Field>
-						{/snippet}
-					</Field>
 				</UiField.FieldGroup>
 			{:else if step === 2}
 				<div class="flex flex-col gap-5">
@@ -803,9 +790,14 @@
 					<Field of={avatarForm} path={['primaryGoal']}>
 						{#snippet children(field)}
 							<UiField.Field>
-								<UiField.FieldLabel class="text-xs uppercase text-muted-foreground">
-									Run Objective
-								</UiField.FieldLabel>
+								<div class="flex items-center justify-between gap-2">
+									<UiField.FieldLabel class="text-xs uppercase text-muted-foreground">
+										Your Goal
+									</UiField.FieldLabel>
+									<span class="apple-caption text-muted-foreground">
+										Perk now · graded at the finale
+									</span>
+								</div>
 								<div class="grid gap-2 sm:grid-cols-2">
 									{#each GOALS as goal (goal.id)}
 										{@const selected = field.input === goal.id}
@@ -814,11 +806,12 @@
 											aria-pressed={selected}
 											onclick={() => field.onInput(goal.id)}
 											class={cn(
-												'min-h-11 px-3 py-2.5 text-left text-xs',
+												'flex min-h-14 flex-col gap-0.5 px-3 py-2 text-left text-xs',
 												selected ? 'pixel-btn-blue' : 'pixel-btn'
 											)}
 										>
-											{goal.label}
+											<span class="uppercase">{goal.label}</span>
+											<span class="apple-caption opacity-85">{GOAL_PERKS[goal.id].perk}</span>
 										</button>
 									{/each}
 								</div>
@@ -849,6 +842,35 @@
 							<span>Cap: {activeBudgetMeta.frictionTolerance}m/d</span>
 						</div>
 					</div>
+
+					<!-- Parody Terms: each consent is a real trade-off, off by default -->
+					<fieldset class="pixel-inset flex flex-col text-xs">
+						<legend class="sr-only">Terms of Service</legend>
+						<div class="flex items-center justify-between gap-2 border-b border-border/25 px-3.5 py-2">
+							<span class="uppercase text-foreground">Terms of Service</span>
+							<span class="apple-caption text-muted-foreground">Read them. Nobody does.</span>
+						</div>
+						{#each terms as term (term.id)}
+							<div class="flex items-center justify-between gap-3 px-3.5 py-2.5">
+								<div class="min-w-0">
+									<div class="uppercase text-foreground">{term.title}</div>
+									<p class="apple-caption mt-0.5 text-muted-foreground">{term.effect}</p>
+								</div>
+								<button
+									type="button"
+									aria-pressed={term.on}
+									aria-label={`${term.title}: ${term.on ? 'agreed' : 'declined'}`}
+									onclick={term.toggle}
+									class={cn(
+										'min-h-9 shrink-0 px-3 py-1 text-[10px] uppercase',
+										term.on ? 'pixel-btn-blue' : 'pixel-btn'
+									)}
+								>
+									{term.on ? 'Agree' : 'Decline'}
+								</button>
+							</div>
+						{/each}
+					</fieldset>
 
 					<!-- Optional Hardcore Mode Modifier -->
 					<div class="pixel-inset flex items-center justify-between gap-3 p-3.5 text-xs">

@@ -284,3 +284,28 @@ describe('ad targeting', () => {
 		expect(count(160)).toBeGreaterThan(count(190));
 	});
 });
+
+describe('onboarding choices have effects', () => {
+	const withGoal = (primaryGoal: CompleteOnboardingOutput['avatar']['primaryGoal']) => {
+		const input = onboarding();
+		return createInitialGameState(
+			{ runId: 'run_goal', playerId: 'p1' },
+			{ ...input, avatar: { ...input.avatar, primaryGoal } }
+		).state;
+	};
+
+	it('each goal grants its starting perk', () => {
+		const sleep = withGoal('sleep');
+		expect(withGoal('sleep').energy).toBeGreaterThan(withGoal('sanity').energy);
+		expect(withGoal('longevity').bioAge ?? 30).toBeLessThan(sleep.bioAge ?? 30);
+		expect(withGoal('aesthetics').vitality).toBeGreaterThan(sleep.vitality);
+		expect(withGoal('sanity').cash).toBeGreaterThan(sleep.cash);
+	});
+
+	it('biological backup pays a daily data dividend', () => {
+		const base = newRun();
+		const sold = { ...base, bioBackupConsent: true };
+		const kept = { ...base, bioBackupConsent: false };
+		expect(fastForward(sold, 1).state.cash).toBeGreaterThan(fastForward(kept, 1).state.cash);
+	});
+});

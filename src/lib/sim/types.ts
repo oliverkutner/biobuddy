@@ -261,6 +261,8 @@ export interface GameState {
 	hardcoreMode?: boolean;
 	/** Player ticked 'BrainTok Diagnostics' at signup: the ad algorithm pushes grifts harder */
 	nudgesConsent?: boolean;
+	/** Sold your sleep data: small daily dividend, grifts hunt you harder when tired */
+	bioBackupConsent?: boolean;
 	/** Set for Daily Protocol runs: ISO date whose shared seed every player gets */
 	dailySeed?: string;
 	storyIntroSeen?: boolean;
@@ -402,4 +404,11 @@ export interface SkillChallengeSpec {
 	mode: 'work' | 'flow';
 	title: string;
 	bonusLabel: string;
+}
+
+/** Options chosen on the final character step */
+export interface RunOptions {
+	hardcoreMode: boolean;
+	consentAlgorithmicNudges: boolean;
+	consentBiologicalBackup: boolean;
 }

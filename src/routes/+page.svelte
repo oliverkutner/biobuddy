@@ -21,7 +21,7 @@
 		BudgetPreset
 	} from '#lib/schemas/onboarding.js';
 	import { dailyPresetFor, localDateKey } from '#lib/sim/daily.js';
-	import type { SaveSlotSummary } from '#lib/sim/types.js';
+	import type { RunOptions, SaveSlotSummary } from '#lib/sim/types.js';
 
 	type AccountPayload = v.InferOutput<typeof AccountPayloadSchema>;
 
@@ -37,7 +37,7 @@
 	const populatedOtherSlots = $derived(savedSlots.filter((s) => !s.empty && s.slot !== activeSlot));
 
 	const stageLabel = $derived(
-		pendingAccount ? `Slot ${activeSlot} · Character Setup` : `Slot ${activeSlot} · FruitID`
+		pendingAccount ? `Slot ${activeSlot} · Character` : `Slot ${activeSlot} · New Game`
 	);
 
 	onMount(() => {
@@ -105,14 +105,19 @@
 		}
 	}
 
-	function handleFinishAvatar(avatar: AvatarBuilderOutput, hardcoreMode = false) {
+	function handleFinishAvatar(avatar: AvatarBuilderOutput, options: RunOptions) {
 		if (!pendingAccount) return;
 		isSubmittingOnboarding = true;
 		onboardingError = null;
 
 		try {
-			// Avatar creation & simulation run locally in the browser — zero Cloudflare quota used
-			const result = createLocalRun(pendingAccount, avatar, hardcoreMode);
+			// Consents are signed on the builder's last step ("Goal & Terms")
+			const account: AccountPayload = {
+				...pendingAccount,
+				consentAlgorithmicNudges: options.consentAlgorithmicNudges,
+				consentBiologicalBackup: options.consentBiologicalBackup
+			};
+			const result = createLocalRun(account, avatar, options.hardcoreMode);
 			if (!result.ok) {
 				onboardingError = result.error;
 				return;

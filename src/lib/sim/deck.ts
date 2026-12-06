@@ -3,7 +3,12 @@ import type {
 	NotificationCard,
 	StarterItemMeta
 } from './types';
-import type { BodyType, BudgetPreset, StarterItemId } from '#lib/schemas/onboarding.js';
+import type {
+	BodyType,
+	BudgetPreset,
+	PrimaryGoal,
+	StarterItemId
+} from '#lib/schemas/onboarding.js';
 
 export const BODY_TYPE_META: Record<
 	BodyType,
@@ -870,3 +875,17 @@ export const NOTIFICATION_DECK: NotificationCard[] = [
 export const NOTIFICATION_MAP = new Map<string, NotificationCard>(
 	NOTIFICATION_DECK.map((card) => [card.id, card])
 );
+
+/** Each goal gives a starting perk now and is what the finale grades you on */
+export const GOAL_PERKS: Record<
+	PrimaryGoal,
+	{ label: string; perk: string; energy: number; vitality: number; stress: number; cash: number; bioAge: number }
+> = {
+	sleep: { label: 'Sleep like a mammal', perk: 'Start with +8 Energy', energy: 8, vitality: 0, stress: 0, cash: 0, bioAge: 0 },
+	longevity: { label: 'Outlive my enemies', perk: 'Start 1 year younger (Bio-Age 29)', energy: 0, vitality: 0, stress: 0, cash: 0, bioAge: -1 },
+	aesthetics: { label: 'Survive BrainTok', perk: 'Start with +6 Health', energy: 0, vitality: 6, stress: 0, cash: 0, bioAge: 0 },
+	sanity: { label: 'Stay debt-free', perk: 'Start with a +$60 cushion', energy: 0, vitality: 0, stress: 0, cash: 60, bioAge: 0 }
+};
+
+/** Biological Backup consent: the data broker pays you a little and sells your tired hours to advertisers */
+export const BIO_BACKUP_DAILY_DIVIDEND = 3;
