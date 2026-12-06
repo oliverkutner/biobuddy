@@ -16,7 +16,7 @@
 		formatAssetPrice,
 		MARKET_ASSETS
 	} from '#lib/sim/markets.js';
-	import { SHOP_CATALOG, type ShopCategory } from '#lib/sim/shop.js';
+	import { effectParts, SHOP_CATALOG, type ShopCategory } from '#lib/sim/shop.js';
 	import { countUnreadChats, ensureChatThreads } from '#lib/sim/chats.js';
 	import { ensureRelationships, NPC_CONTACTS, type NpcContactMeta } from '#lib/sim/social.js';
 	import { PHONE_APPS, type PhoneAppId } from '#lib/phone/apps.js';
@@ -555,8 +555,18 @@
 										<div class="min-w-0 flex-1">
 											<div class="text-xs text-foreground uppercase">{item.name}</div>
 											<p class="apple-caption text-muted-foreground">{item.tagline}</p>
-											<div class="metric-num mt-0.5 text-[11px] text-primary">
-												{item.effectLabel}
+											<div class="metric-num mt-0.5 text-[11px]">
+												{#each effectParts(item.effectLabel) as part, i (i)}
+													{#if i > 0}<span class="text-muted-foreground"> · </span>{/if}<span
+														class={part.tone === 'good'
+															? 'text-system-green'
+															: part.tone === 'bad'
+																? 'text-system-red'
+																: 'text-muted-foreground'}
+													>
+														{part.text}
+													</span>
+												{/each}
 												{#if item.deliveryFee}
 													<span class="text-muted-foreground"> (+${item.deliveryFee} fee)</span>
 												{/if}

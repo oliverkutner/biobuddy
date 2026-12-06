@@ -305,3 +305,19 @@ export const SHOP_CATALOG: ShopItem[] = [
 ];
 
 export const SHOP_MAP = new Map<string, ShopItem>(SHOP_CATALOG.map((item) => [item.id, item]));
+
+export type EffectTone = 'good' | 'bad' | 'neutral';
+
+/**
+ * Split an effect label like "+9 VIT · -3 STR" into parts tagged by whether they help.
+ * Stress is inverted: going down is good. Untagged parts (e.g. "3D Gear") stay neutral.
+ */
+export function effectParts(label: string): { text: string; tone: EffectTone }[] {
+	return label.split(' · ').map((text) => {
+		const m = /^([+-])\s*\$?[\d.]+.*?\b(VIT|ENG|STR)\b/.exec(text.trim());
+		if (!m) return { text, tone: 'neutral' };
+		const up = m[1] === '+';
+		const good = m[2] === 'STR' ? !up : up;
+		return { text, tone: good ? 'good' : 'bad' };
+	});
+}

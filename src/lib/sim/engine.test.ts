@@ -8,7 +8,7 @@ import {
 	getFeedNotifications,
 	useRoomObject
 } from './engine.js';
-import { SHOP_CATALOG } from './shop.js';
+import { effectParts, SHOP_CATALOG } from './shop.js';
 import { applyHoursSpent, needWarning } from './bills.js';
 import { bodyEffectLines, bodyTraits, evolveBody, pctDelta } from './body.js';
 import { dailyPresetFor, localDateKey } from './daily.js';
@@ -464,5 +464,21 @@ describe('body builds', () => {
 		expect(lines.find((l) => l.label === 'Feet hang off the bed')?.good).toBe(false);
 		expect(pctDelta(1)).toBe('±0%');
 		expect(bodyEffectLines(avg).every((l) => l.value === '±0%')).toBe(true);
+	});
+});
+
+describe('effectParts', () => {
+	it('marks lower stress as good and lower vitality as bad', () => {
+		expect(effectParts('+18 ENG · +6 STR · -2 VIT').map((p) => p.tone)).toEqual([
+			'good',
+			'bad',
+			'bad'
+		]);
+		expect(effectParts('+9 VIT · -3 STR').map((p) => p.tone)).toEqual(['good', 'good']);
+		expect(effectParts('3D Gear · +0.25 VIT/d · -0.15 STR/d').map((p) => p.tone)).toEqual([
+			'neutral',
+			'good',
+			'good'
+		]);
 	});
 });
