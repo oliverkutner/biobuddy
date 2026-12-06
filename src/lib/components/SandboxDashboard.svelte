@@ -2043,7 +2043,8 @@
 							</span>
 						{/if}
 						{#if buff}
-							<span class="size-1.5 shrink-0 bg-white" aria-hidden="true"></span>
+							<span class="text-[10px] leading-none text-white" aria-hidden="true">★</span>
+							<span class="sr-only">bonus active</span>
 						{/if}
 					</button>
 				{/each}
@@ -2072,6 +2073,7 @@
 		<div class="flex items-center gap-1.5">
 			<button
 				type="button"
+				aria-expanded={roomBarOpen}
 				onclick={() => (roomBarOpen = !roomBarOpen)}
 				class={cn(
 					'flex min-h-10 items-center gap-1.5 px-2.5 py-1.5 text-xs uppercase',
