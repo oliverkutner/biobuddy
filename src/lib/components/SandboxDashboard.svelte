@@ -66,26 +66,15 @@
 		Pants,
 		Shoes
 	} from '#lib/schemas/onboarding.js';
-	import {
-		getUpcomingBills,
-		MAX_GIGS_PER_DAY,
-		needWarning,
-		WORK_GIGS
-	} from '#lib/sim/bills.js';
+	import { getUpcomingBills, MAX_GIGS_PER_DAY, needWarning, WORK_GIGS } from '#lib/sim/bills.js';
 	import { BUDGET_PRESETS } from '#lib/sim/deck.js';
 	import {
 		computeDailyLivingSavings,
 		computeDailyRecurringCost,
-		getRoomObjectsForPreset,
+		getRoomObjectsForPreset
 	} from '#lib/sim/engine.js';
-	import {
-		computePortfolioSummary,
-		ensureMarketState,
-	} from '#lib/sim/markets.js';
-	import {
-		computeEndingArchetype,
-		countUnreadChats,
-	} from '#lib/sim/chats.js';
+	import { computePortfolioSummary, ensureMarketState } from '#lib/sim/markets.js';
+	import { computeEndingArchetype, countUnreadChats } from '#lib/sim/chats.js';
 	import { goalVerdict, pathEpilogue, recordPath } from '#lib/sim/path.js';
 	import { WEATHER_META } from '#lib/sim/social.js';
 	import { evaluateStoryProgress, getTimeWindowBuff } from '#lib/sim/stories.js';
@@ -141,7 +130,9 @@
 	let phoneOpen = $state(false);
 	let phoneTab = $state<PhoneAppTab>('home');
 	let routineSheetOpen = $state(false);
-	let storyIntroOpen = $state(untrack(() => !initialState.storyIntroSeen && initialState.day === 1));
+	let storyIntroOpen = $state(
+		untrack(() => !initialState.storyIntroSeen && initialState.day === 1)
+	);
 	let endingDialogOpen = $state(false);
 	let dailyRecapOpen = $state(false);
 	let activeDailyRecap = $state<DailyRecap | null>(null);
@@ -357,26 +348,41 @@
 		localStorage.setItem('biobuddy-skip-minigames', String(next));
 	}
 
-	const vitalitySpring = new Spring(untrack(() => initialState.vitality), {
-		stiffness: 0.16,
-		damping: 0.88
-	});
-	const energySpring = new Spring(untrack(() => initialState.energy), {
-		stiffness: 0.16,
-		damping: 0.88
-	});
-	const stressSpring = new Spring(untrack(() => initialState.stress), {
-		stiffness: 0.16,
-		damping: 0.88
-	});
-	const cashSpring = new Spring(untrack(() => initialState.cash), {
-		stiffness: 0.16,
-		damping: 0.9
-	});
-	const debtSpring = new Spring(untrack(() => initialState.debt), {
-		stiffness: 0.16,
-		damping: 0.9
-	});
+	const vitalitySpring = new Spring(
+		untrack(() => initialState.vitality),
+		{
+			stiffness: 0.16,
+			damping: 0.88
+		}
+	);
+	const energySpring = new Spring(
+		untrack(() => initialState.energy),
+		{
+			stiffness: 0.16,
+			damping: 0.88
+		}
+	);
+	const stressSpring = new Spring(
+		untrack(() => initialState.stress),
+		{
+			stiffness: 0.16,
+			damping: 0.88
+		}
+	);
+	const cashSpring = new Spring(
+		untrack(() => initialState.cash),
+		{
+			stiffness: 0.16,
+			damping: 0.9
+		}
+	);
+	const debtSpring = new Spring(
+		untrack(() => initialState.debt),
+		{
+			stiffness: 0.16,
+			damping: 0.9
+		}
+	);
 
 	$effect(() => {
 		void vitalitySpring.set(game.vitality);
@@ -423,9 +429,7 @@
 	});
 
 	const gearTags = $derived<VisualGearTag[]>(
-		game.activeHabits
-			.map((h) => h.visualTag)
-			.filter((t): t is VisualGearTag => Boolean(t))
+		game.activeHabits.map((h) => h.visualTag).filter((t): t is VisualGearTag => Boolean(t))
 	);
 
 	const nonStarterCount = $derived(game.activeHabits.filter((h) => !h.isStarter).length);
@@ -444,9 +448,7 @@
 			? ((inspectedToastIdx % orderedToasts.length) + orderedToasts.length) % orderedToasts.length
 			: 0
 	);
-	const inspectedToast = $derived(
-		orderedToasts.length > 0 ? orderedToasts[safeInspectIdx] : null
-	);
+	const inspectedToast = $derived(orderedToasts.length > 0 ? orderedToasts[safeInspectIdx] : null);
 
 	const SHORT_WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 	const iosWeekdayShort = $derived(SHORT_WEEKDAYS[(Math.max(1, game.day) - 1) % 7]);
@@ -482,9 +484,7 @@
 	);
 
 	const projectPct = $derived(Math.min(100, Math.round(game.projectProgress ?? 0)));
-	const day1Worked = $derived(
-		(game.roomUsesToday?.desk ?? 0) > 0 || (game.gigsDoneToday ?? 0) > 0
-	);
+	const day1Worked = $derived((game.roomUsesToday?.desk ?? 0) > 0 || (game.gigsDoneToday ?? 0) > 0);
 	const day1CheckedChat = $derived(unreadChats === 0);
 
 	function getRoomBuffBadge(id: RoomObjectId): string | null {
@@ -508,7 +508,6 @@
 
 	const hoveredRoomBuff = $derived(hoveredRoomMeta ? getRoomBuffBadge(hoveredRoomMeta.id) : null);
 
-
 	function formatSigned(val: number, prefix = '', decimals = 1): string {
 		const sign = val > 0 ? '+' : val < 0 ? '-' : '';
 		return `${sign}${prefix}${Math.abs(val).toFixed(decimals)}`;
@@ -519,19 +518,12 @@
 		return `${sign}$${Math.abs(val).toFixed(2)}`;
 	}
 
-	function handleDecision(
-		cardId: string,
-		action: 'adopt' | 'adopt_paylater' | 'dismiss'
-	) {
+	function handleDecision(cardId: string, action: 'adopt' | 'adopt_paylater' | 'dismiss') {
 		busyAction = `${cardId}:${action}`;
 		errorText = null;
 		const prev = game;
 		try {
-			const next = applyLocalDecision(
-				{ state: game, snapshots, audits, feed },
-				cardId,
-				action
-			);
+			const next = applyLocalDecision({ state: game, snapshots, audits, feed }, cardId, action);
 			if (action === 'dismiss') {
 				retroSfx.playDismiss();
 				showThought('“Skipped. Keeping my sanity and my wallet.”', 3000);
@@ -692,8 +684,7 @@
 
 	function stepInspectedToast(delta: -1 | 1) {
 		if (orderedToasts.length <= 1) return;
-		inspectedToastIdx =
-			(safeInspectIdx + delta + orderedToasts.length) % orderedToasts.length;
+		inspectedToastIdx = (safeInspectIdx + delta + orderedToasts.length) % orderedToasts.length;
 	}
 
 	function handleInspectWheel(e: WheelEvent) {
@@ -720,10 +711,7 @@
 		}
 	}
 
-	function handleInspectDecide(
-		cardId: string,
-		action: 'adopt' | 'adopt_paylater' | 'dismiss'
-	) {
+	function handleInspectDecide(cardId: string, action: 'adopt' | 'adopt_paylater' | 'dismiss') {
 		handleDecision(cardId, action);
 		if (feed.length === 0) {
 			inspectDialogOpen = false;
@@ -1123,7 +1111,7 @@
 					class={cn('size-3.5 shrink-0', isNightClock ? 'text-primary' : 'text-foreground')}
 				/>
 				<span class="metric-num text-sm leading-none text-foreground">{currentClock}</span>
-				<span class="metric-num text-[11px] uppercase text-muted-foreground">D{game.day}</span>
+				<span class="metric-num text-[11px] text-muted-foreground uppercase">D{game.day}</span>
 				<span
 					class={cn(
 						'metric-num flex items-center gap-0.5 border border-border/80 px-1 py-0.5 text-[9px] leading-none uppercase',
@@ -1146,7 +1134,9 @@
 						{formatCurrency(cashSpring.current)}
 					</span>
 					{#if billAtRisk}
-						<span class="metric-num bg-system-red px-1 py-0.5 text-[9px] leading-none uppercase text-white">
+						<span
+							class="metric-num bg-system-red px-1 py-0.5 text-[9px] leading-none text-white uppercase"
+						>
 							-${nextBillPreview.amount}
 						</span>
 					{/if}
@@ -1324,7 +1314,10 @@
 						class="metric-num flex items-center gap-1.5 text-foreground"
 					>
 						<PixelIcon name="trophy" class="size-3.5 text-primary" />
-						<span>Act {storyProgress.act.num} · {storyProgress.completedCount}/{storyProgress.totalCount} Goals</span>
+						<span>
+							Act {storyProgress.act.num} · {storyProgress.completedCount}/{storyProgress.totalCount}
+							Goals
+						</span>
 						<span class="text-muted-foreground">· Bio {(game.bioAge ?? 30).toFixed(1)}y</span>
 					</button>
 					<span class="text-primary">
@@ -1333,7 +1326,8 @@
 				</div>
 				<div class="flex items-center justify-between gap-2 text-muted-foreground">
 					<span>
-						{nextBillPreview.label}: <span class="text-system-red">-${nextBillPreview.amount}</span> in {nextBillPreview.days}d
+						{nextBillPreview.label}: <span class="text-system-red">-${nextBillPreview.amount}</span>
+						in {nextBillPreview.days}d
 					</span>
 					<span class="truncate">
 						{timeWindow.short} ({timeWindow.hint})
@@ -1379,7 +1373,7 @@
 						<span class="metric-num text-xl leading-none text-foreground">
 							{currentClock}
 						</span>
-						<span class="metric-num text-[10px] leading-none uppercase text-muted-foreground">
+						<span class="metric-num text-[10px] leading-none text-muted-foreground uppercase">
 							{iosWeekdayShort} · Day {game.day}
 						</span>
 					</div>
@@ -1427,7 +1421,9 @@
 					<button
 						type="button"
 						disabled={busyAction !== null}
-						title={currentHour < 23 ? 'Sleep early for -0.25y Deep Sleep Bio-Age bonus!' : 'Sleep to start tomorrow'}
+						title={currentHour < 23
+							? 'Sleep early for -0.25y Deep Sleep Bio-Age bonus!'
+							: 'Sleep to start tomorrow'}
 						onclick={() => handleSleepNight()}
 						class="pixel-btn-blue metric-num flex min-h-8 items-center justify-center gap-1.5 px-2 text-[10px] uppercase disabled:opacity-45"
 					>
@@ -1458,11 +1454,13 @@
 				class="flex items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-secondary/45"
 			>
 				<div class="flex flex-col gap-1">
-					<div class="flex items-center gap-1.5 text-[11px] uppercase text-foreground">
+					<div class="flex items-center gap-1.5 text-[11px] text-foreground uppercase">
 						<PixelIcon name="trophy" class="size-3.5 shrink-0 text-primary" />
 						<span>Act {storyProgress.act.num}</span>
 						{#if (game.flowStreak ?? 0) >= 2}
-							<span class="metric-num bg-primary/15 px-1 text-[9px] text-primary dark:bg-primary/25 dark:text-[#60a5fa]">
+							<span
+								class="metric-num bg-primary/15 px-1 text-[9px] text-primary dark:bg-primary/25 dark:text-[#60a5fa]"
+							>
 								Flow {game.flowStreak}d★
 							</span>
 						{/if}
@@ -1474,14 +1472,12 @@
 								<span
 									class={cn(
 										'block size-2 border',
-										item.done
-											? 'border-system-green bg-system-green'
-											: 'border-border bg-secondary'
+										item.done ? 'border-system-green bg-system-green' : 'border-border bg-secondary'
 									)}
 								></span>
 							{/each}
 						</div>
-						<span class="metric-num text-[10px] uppercase text-muted-foreground">
+						<span class="metric-num text-[10px] text-muted-foreground uppercase">
 							{storyProgress.completedCount}/{storyProgress.totalCount} Goals
 						</span>
 					</div>
@@ -1489,7 +1485,7 @@
 
 				<!-- Color-Coded Bio-Age Pill -->
 				<div class="flex flex-col items-end gap-0.5">
-					<span class="text-[9px] uppercase text-muted-foreground">Bio Age</span>
+					<span class="text-[9px] text-muted-foreground uppercase">Bio Age</span>
 					<span
 						class={cn(
 							'metric-num text-xs leading-none',
@@ -1518,7 +1514,7 @@
 							<PixelIcon name="check" class="size-3 shrink-0 text-system-green" />
 							<span class="truncate uppercase">{storyProgress.story.projectName}</span>
 						</span>
-						<span class="metric-num shrink-0 uppercase text-system-green">
+						<span class="metric-num shrink-0 text-system-green uppercase">
 							+${storyProgress.story.projectPassivePay}/d
 						</span>
 					</div>
@@ -1541,7 +1537,7 @@
 		{#if game.day === 1 && !day1GuideDismissed && !storyIntroOpen && game.status === 'active'}
 			<div class="pixel-panel flex flex-col gap-2 p-3">
 				<div class="flex items-center justify-between gap-2">
-					<span class="flex items-center gap-1.5 text-[10px] uppercase text-primary">
+					<span class="flex items-center gap-1.5 text-[10px] text-primary uppercase">
 						<PixelIcon name="sparkles" class="size-3.5" />
 						Day 1 Checklist
 					</span>
@@ -1560,7 +1556,12 @@
 						onclick={() => handleQuickRoomAction('desk')}
 						class="flex items-center justify-between gap-2 px-1.5 py-1 text-left transition-colors hover:bg-secondary/60"
 					>
-						<span class={cn('flex items-center gap-2', day1Worked && 'text-muted-foreground line-through')}>
+						<span
+							class={cn(
+								'flex items-center gap-2',
+								day1Worked && 'text-muted-foreground line-through'
+							)}
+						>
 							<PixelIcon
 								name={day1Worked ? 'check' : 'laptop'}
 								class={cn('size-3 shrink-0', day1Worked ? 'text-system-green' : 'text-primary')}
@@ -1568,7 +1569,7 @@
 							Work Desk or Gig
 						</span>
 						{#if !day1Worked}
-							<span class="text-[9px] uppercase text-primary">Go</span>
+							<span class="text-[9px] text-primary uppercase">Go</span>
 						{/if}
 					</button>
 					<button
@@ -1576,15 +1577,25 @@
 						onclick={() => openPhone('messages')}
 						class="flex items-center justify-between gap-2 px-1.5 py-1 text-left transition-colors hover:bg-secondary/60"
 					>
-						<span class={cn('flex items-center gap-2', day1CheckedChat && 'text-muted-foreground line-through')}>
+						<span
+							class={cn(
+								'flex items-center gap-2',
+								day1CheckedChat && 'text-muted-foreground line-through'
+							)}
+						>
 							<PixelIcon
 								name={day1CheckedChat ? 'check' : 'smartphone'}
-								class={cn('size-3 shrink-0', day1CheckedChat ? 'text-system-green' : 'text-primary')}
+								class={cn(
+									'size-3 shrink-0',
+									day1CheckedChat ? 'text-system-green' : 'text-primary'
+								)}
 							/>
 							Check Phone Chats
 						</span>
 						{#if !day1CheckedChat}
-							<span class="metric-num bg-system-red px-1.5 text-[9px] text-white">{unreadChats}</span>
+							<span class="metric-num bg-system-red px-1.5 text-[9px] text-white">
+								{unreadChats}
+							</span>
 						{/if}
 					</button>
 					<button
@@ -1596,7 +1607,7 @@
 							<PixelIcon name="moon" class="size-3 shrink-0 text-primary" />
 							Sleep before 23:00
 						</span>
-						<span class="text-[9px] uppercase text-system-green">-0.25y</span>
+						<span class="text-[9px] text-system-green uppercase">-0.25y</span>
 					</button>
 				</div>
 			</div>
@@ -1618,7 +1629,9 @@
 							game.lastMarketNews.impactPct >= 0 ? 'text-system-green' : 'text-system-red'
 						)}
 					>
-						{game.lastMarketNews.impactPct >= 0 ? '+' : ''}{Math.round(game.lastMarketNews.impactPct * 100)}%
+						{game.lastMarketNews.impactPct >= 0 ? '+' : ''}{Math.round(
+							game.lastMarketNews.impactPct * 100
+						)}%
 					</span>
 					· {game.lastMarketNews.headline}
 				</span>
@@ -1680,7 +1693,11 @@
 				shortLabel="Routine"
 				displayValue={`${game.routineMinutes}/${game.frictionTolerance}m`}
 				icon="clock-solid"
-				tone={isOverloaded ? 'destructive' : game.routineMinutes > game.frictionTolerance * 0.75 ? 'warning' : 'info'}
+				tone={isOverloaded
+					? 'destructive'
+					: game.routineMinutes > game.frictionTolerance * 0.75
+						? 'warning'
+						: 'info'}
 				onDarkBackdrop={hudOnDarkBackdrop}
 			/>
 		</button>
@@ -1712,27 +1729,26 @@
 					)}
 				>
 					{#if billAtRisk}
-						{nextBillPreview.label} due tomorrow (-${nextBillPreview.amount}) · short ${billShortfall.toFixed(0)}
-					{:else if billDueSoon}
-						<span class="opacity-75">{nextBillPreview.label} due tomorrow:</span>
-						<span>-${nextBillPreview.amount}</span>
-						<span class="text-system-green">· covered</span>
+						{nextBillPreview.label} due tomorrow (-${nextBillPreview.amount}) · short ${billShortfall.toFixed(
+							0
+						)}
 					{:else}
-						<span class="opacity-75">{nextBillPreview.label}:</span>
-						<span class="text-system-red">-${nextBillPreview.amount}</span>
-						<span class="opacity-75">in {nextBillPreview.days}d</span>
+						<span class="opacity-60">
+							Next bill -${nextBillPreview.amount}
+							{billDueSoon ? 'tomorrow' : `in ${nextBillPreview.days}d`}
+						</span>
+						<span class="text-system-green opacity-80">✓</span>
 					{/if}
 				</span>
-				<button
-					type="button"
-					onclick={() => openPhone('work')}
-					class={cn(
-						'flex min-h-7 items-center gap-1 px-2 py-0.5 text-[10px] uppercase',
-						billAtRisk ? 'pixel-btn-red' : 'pixel-btn'
-					)}
-				>
-					Earn
-				</button>
+				{#if billAtRisk}
+					<button
+						type="button"
+						onclick={() => openPhone('work')}
+						class="pixel-btn-red flex min-h-7 items-center gap-1 px-2 py-0.5 text-[10px] uppercase"
+					>
+						Earn
+					</button>
+				{/if}
 			</div>
 
 			{#if portfolioSummary.holdingCount > 0}
@@ -1751,7 +1767,9 @@
 							portfolioSummary.unrealizedPnl >= 0 ? 'text-system-green' : 'text-system-red'
 						)}
 					>
-						({portfolioSummary.unrealizedPnl >= 0 ? '+' : '-'}${Math.abs(portfolioSummary.unrealizedPnl).toFixed(0)})
+						({portfolioSummary.unrealizedPnl >= 0 ? '+' : '-'}${Math.abs(
+							portfolioSummary.unrealizedPnl
+						).toFixed(0)})
 					</span>
 				</button>
 			{/if}
@@ -1788,13 +1806,18 @@
 	</aside>
 
 	<!-- CENTER OVERLAY: EPHEMERAL PIXEL THOUGHT CLOUD (DISAPPEARS WITH TIME) & DELTA POPUPS -->
-	<main class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-between pt-20 pb-28 sm:pt-14 sm:pb-6">
+	<main
+		class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-between pt-20 pb-28 sm:pt-14 sm:pb-6"
+	>
 		<!-- Flat Organic Pixel Thought Cloud (Distinct from Interactive Buttons!) -->
 		<div class="flex min-h-14 flex-col items-center gap-1.5 px-3">
 			<!-- Screen-reader announcement of the avatar's thoughts (visual cloud below is decorative) -->
 			<p class="sr-only" role="status" aria-live="polite">{reactionThought ?? ''}</p>
 			{#if reactionThought}
-				<div class="animate-in fade-in-0 zoom-in-95 flex flex-col items-center duration-150" aria-hidden="true">
+				<div
+					class="flex animate-in flex-col items-center duration-150 fade-in-0 zoom-in-95"
+					aria-hidden="true"
+				>
 					<div
 						class="pixel-thought pointer-events-none relative max-w-[285px] px-3.5 py-2 text-center text-[11px] leading-relaxed italic sm:max-w-[340px] sm:text-xs"
 					>
@@ -1802,8 +1825,12 @@
 					</div>
 					<!-- Soft Monochrome Descending Thought Puffs Pointing Down to Avatar -->
 					<div class="mt-1 flex flex-col items-center gap-1" aria-hidden="true">
-						<span class="block size-2 border border-zinc-500/80 bg-white/95 dark:border-zinc-500 dark:bg-[#1c1c24]/95"></span>
-						<span class="ml-2.5 block size-1.5 border border-zinc-500/80 bg-white/95 dark:border-zinc-500 dark:bg-[#1c1c24]/95"></span>
+						<span
+							class="block size-2 border border-zinc-500/80 bg-white/95 dark:border-zinc-500 dark:bg-[#1c1c24]/95"
+						></span>
+						<span
+							class="ml-2.5 block size-1.5 border border-zinc-500/80 bg-white/95 dark:border-zinc-500 dark:bg-[#1c1c24]/95"
+						></span>
 					</div>
 				</div>
 			{/if}
@@ -1818,13 +1845,17 @@
 					)}
 				>
 					<PixelIcon name="trophy" class="size-3.5" />
-					{game.status === 'enlightened' ? 'Story Complete · View Ending' : 'Run Ended · View Epilogue'}
+					{game.status === 'enlightened'
+						? 'Story Complete · View Ending'
+						: 'Run Ended · View Epilogue'}
 				</button>
 			{/if}
 		</div>
 
 		<!-- Floating Stat Delta Popups (anchored right of center avatar) -->
-		<div class="pointer-events-none absolute top-[30%] left-[calc(50%+4.5rem)] flex flex-col gap-1.5 sm:left-[calc(50%+8.5rem)]">
+		<div
+			class="pointer-events-none absolute top-[30%] left-[calc(50%+4.5rem)] flex flex-col gap-1.5 sm:left-[calc(50%+8.5rem)]"
+		>
 			{#each popups as p (p.id)}
 				<div
 					class={cn(
@@ -1844,7 +1875,7 @@
 		<!-- Hover Interaction Prompt for Clickable 3D Room Objects -->
 		{#if hoveredRoomMeta}
 			<div class="pixel-panel mb-2 hidden items-center gap-2 px-3 py-1 text-xs sm:flex">
-				<span class="uppercase text-foreground">
+				<span class="text-foreground uppercase">
 					{hoveredRoomMeta.name}
 				</span>
 				<span class="text-muted-foreground">·</span>
@@ -1862,19 +1893,23 @@
 					{/if}
 				</span>
 				{#if hoveredRoomBuff}
-					<span class="metric-num bg-primary px-1.5 py-0.5 text-[10px] uppercase text-white">
+					<span class="metric-num bg-primary px-1.5 py-0.5 text-[10px] text-white uppercase">
 						{hoveredRoomBuff}
 					</span>
 				{/if}
 			</div>
 		{:else}
-			<span class="sr-only">Tap or click furniture or the stack cupboard in your 3D room to interact.</span>
+			<span class="sr-only">
+				Tap or click furniture or the stack cupboard in your 3D room to interact.
+			</span>
 		{/if}
 	</main>
 
 	<!-- BOTTOM-LEFT (Desktop & Tablet): STACKED NOTIFICATION TOAST DECK -->
 	{#if orderedToasts.length > 0}
-		<div class="absolute bottom-3.5 left-3.5 z-20 hidden w-[min(360px,calc(100vw-2rem))] flex-col gap-1.5 sm:flex lg:w-[380px]">
+		<div
+			class="absolute bottom-3.5 left-3.5 z-20 hidden w-[min(360px,calc(100vw-2rem))] flex-col gap-1.5 sm:flex lg:w-[380px]"
+		>
 			<div class="flex items-center justify-between px-0.5 text-[10px] uppercase">
 				<div class="flex items-center gap-1">
 					<button
@@ -1882,7 +1917,8 @@
 						onclick={() => (toastExpanded = !toastExpanded)}
 						class="pixel-btn metric-num flex items-center gap-1 px-2 py-0.5 text-[10px] uppercase"
 					>
-						{orderedToasts.length} {orderedToasts.length === 1 ? 'Alert' : 'Alerts'}
+						{orderedToasts.length}
+						{orderedToasts.length === 1 ? 'Alert' : 'Alerts'}
 						{#if orderedToasts.length > 1}
 							<span class="text-primary">· {toastExpanded ? 'Stack' : 'Expand'}</span>
 						{/if}
@@ -1957,7 +1993,8 @@
 							{#key activeToast.id}
 								<FluidNotificationCard
 									card={activeToast}
-									canAffordCash={activeToast.upfrontCost <= 0 || game.cash >= activeToast.upfrontCost}
+									canAffordCash={activeToast.upfrontCost <= 0 ||
+										game.cash >= activeToast.upfrontCost}
 									{busyAction}
 									bsImmunity={game.bsImmunity ?? 0}
 									hardcoreMode={Boolean(game.hardcoreMode)}
@@ -1976,15 +2013,7 @@
 	<div class="absolute right-3.5 bottom-3.5 z-20 hidden flex-col items-end gap-1.5 sm:flex">
 		{#if roomBarOpen}
 			<div class="pixel-panel flex flex-wrap items-center justify-end gap-1 p-1.5">
-				{#each [
-					{ id: 'bed' as const, label: 'Bed', icon: 'bed' as const },
-					{ id: 'kitchen' as const, label: 'Eat', icon: 'coffee' as const },
-					{ id: 'workout' as const, label: 'Mat', icon: 'zap' as const },
-					{ id: 'desk' as const, label: 'Work', icon: 'laptop' as const },
-					{ id: 'shelf' as const, label: 'Stack', icon: 'archive' as const },
-					{ id: 'poster' as const, label: 'Poster', icon: 'sparkles' as const },
-					{ id: 'mirror' as const, label: 'Look', icon: 'user' as const }
-				] as act (act.id)}
+				{#each [{ id: 'bed' as const, label: 'Bed', icon: 'bed' as const }, { id: 'kitchen' as const, label: 'Eat', icon: 'coffee' as const }, { id: 'workout' as const, label: 'Mat', icon: 'zap' as const }, { id: 'desk' as const, label: 'Work', icon: 'laptop' as const }, { id: 'shelf' as const, label: 'Stack', icon: 'archive' as const }, { id: 'poster' as const, label: 'Poster', icon: 'sparkles' as const }, { id: 'mirror' as const, label: 'Look', icon: 'user' as const }] as act (act.id)}
 					{@const uses = getRoomUsesLeft(act.id)}
 					{@const buff = getRoomBuffBadge(act.id)}
 					<button
@@ -1998,10 +2027,18 @@
 							uses && uses.remaining === 0 && 'opacity-55'
 						)}
 					>
-						<PixelIcon name={act.icon} class={cn('size-3.5', buff ? 'text-white' : 'text-primary')} />
+						<PixelIcon
+							name={act.icon}
+							class={cn('size-3.5', buff ? 'text-white' : 'text-primary')}
+						/>
 						<span>{act.label}</span>
 						{#if uses}
-							<span class={cn('metric-num text-[9px]', buff ? 'text-white/85' : 'text-muted-foreground')}>
+							<span
+								class={cn(
+									'metric-num text-[9px]',
+									buff ? 'text-white/85' : 'text-muted-foreground'
+								)}
+							>
 								{uses.remaining}/{uses.max}
 							</span>
 						{/if}
@@ -2125,7 +2162,7 @@
 					class="size-8 shrink-0"
 				/>
 				<div class="min-w-0 flex-1">
-					<div class="flex items-center justify-between gap-2 text-[10px] uppercase text-primary">
+					<div class="flex items-center justify-between gap-2 text-[10px] text-primary uppercase">
 						<span class="truncate">{activeToast.handle}</span>
 						<span class="metric-num shrink-0">{orderedToasts.length} Alerts · Open</span>
 					</div>
@@ -2138,15 +2175,7 @@
 		<!-- Room Quick-Actions Popover -->
 		{#if roomBarOpen}
 			<div class="pixel-panel grid grid-cols-4 gap-1.5 p-2">
-				{#each [
-					{ id: 'bed' as const, label: 'Bed', icon: 'bed' as const },
-					{ id: 'kitchen' as const, label: 'Eat', icon: 'coffee' as const },
-					{ id: 'workout' as const, label: 'Mat', icon: 'zap' as const },
-					{ id: 'desk' as const, label: 'Work', icon: 'laptop' as const },
-					{ id: 'shelf' as const, label: 'Stack', icon: 'archive' as const },
-					{ id: 'poster' as const, label: 'Poster', icon: 'sparkles' as const },
-					{ id: 'mirror' as const, label: 'Look', icon: 'user' as const }
-				] as act (act.id)}
+				{#each [{ id: 'bed' as const, label: 'Bed', icon: 'bed' as const }, { id: 'kitchen' as const, label: 'Eat', icon: 'coffee' as const }, { id: 'workout' as const, label: 'Mat', icon: 'zap' as const }, { id: 'desk' as const, label: 'Work', icon: 'laptop' as const }, { id: 'shelf' as const, label: 'Stack', icon: 'archive' as const }, { id: 'poster' as const, label: 'Poster', icon: 'sparkles' as const }, { id: 'mirror' as const, label: 'Look', icon: 'user' as const }] as act (act.id)}
 					{@const uses = getRoomUsesLeft(act.id)}
 					{@const buff = getRoomBuffBadge(act.id)}
 					<button
@@ -2165,7 +2194,12 @@
 						<PixelIcon name={act.icon} class={cn('size-4', buff ? 'text-white' : 'text-primary')} />
 						<span>{act.label}</span>
 						{#if uses}
-							<span class={cn('metric-num text-[9px] leading-none', buff ? 'text-white/85' : 'text-muted-foreground')}>
+							<span
+								class={cn(
+									'metric-num text-[9px] leading-none',
+									buff ? 'text-white/85' : 'text-muted-foreground'
+								)}
+							>
 								{uses.remaining}/{uses.max}
 							</span>
 						{/if}
@@ -2277,7 +2311,9 @@
 				<PixelIcon name="smartphone" class="size-4" />
 				Phone
 				{#if unreadChats > 0}
-					<span class="metric-num absolute top-1 right-1 bg-system-red px-1 text-[9px] leading-tight text-white">
+					<span
+						class="metric-num absolute top-1 right-1 bg-system-red px-1 text-[9px] leading-tight text-white"
+					>
 						{unreadChats}
 					</span>
 				{/if}
@@ -2410,7 +2446,9 @@
 							</div>
 						</div>
 						{#if habit.isStarter}
-							<span class="shrink-0 border border-border/40 px-1.5 py-0.5 text-[9px] uppercase text-muted-foreground">
+							<span
+								class="shrink-0 border border-border/40 px-1.5 py-0.5 text-[9px] text-muted-foreground uppercase"
+							>
 								Starter
 							</span>
 						{:else}
@@ -2436,10 +2474,12 @@
 	<Dialog.Content class="pixel-panel max-w-xl gap-3 p-4 sm:p-5">
 		{#if activeAuditModal}
 			<Dialog.Header class="pr-10 text-left">
-				<span class="metric-num apple-caption uppercase text-muted-foreground">
+				<span class="metric-num apple-caption text-muted-foreground uppercase">
 					Day {activeAuditModal.dayStart} → Day {activeAuditModal.dayEnd} · {activeAuditModal.verdict}
 				</span>
-				<Dialog.Title class="apple-title pt-0.5 uppercase">{activeAuditModal.headline}</Dialog.Title>
+				<Dialog.Title class="apple-title pt-0.5 uppercase">
+					{activeAuditModal.headline}
+				</Dialog.Title>
 			</Dialog.Header>
 
 			<div class="grid grid-cols-3 gap-2">
@@ -2505,7 +2545,7 @@
 >
 	<Dialog.Content class="pixel-panel max-w-md">
 		<Dialog.Header class="pr-10 text-left">
-			<span class="text-[10px] uppercase text-primary">{scenarioTitle}</span>
+			<span class="text-[10px] text-primary uppercase">{scenarioTitle}</span>
 			<Dialog.Title class="apple-title pt-0.5 uppercase">
 				{storyProgress.story.chapterTitle}
 			</Dialog.Title>
@@ -2516,7 +2556,7 @@
 
 		<!-- 3-Act Story Rush Roadmap -->
 		<div class="pixel-inset flex flex-col gap-1.5 p-2.5">
-			<div class="flex items-center justify-between text-[10px] uppercase text-primary">
+			<div class="flex items-center justify-between text-[10px] text-primary uppercase">
 				<span>3-Act Sprint · vs {storyProgress.story.rivalHandle}</span>
 				<span class="metric-num text-muted-foreground">
 					{storyProgress.story.projectName} ({game.projectProgress ?? 0}%)
@@ -2544,7 +2584,7 @@
 
 		<!-- Win Conditions Checklist -->
 		<div class="pixel-inset flex flex-col gap-1.5 p-3">
-			<div class="flex items-center justify-between text-[10px] uppercase text-primary">
+			<div class="flex items-center justify-between text-[10px] text-primary uppercase">
 				<span>How to Win</span>
 				<span class="metric-num text-muted-foreground">
 					Before Day {storyProgress.story.deadlineDay}
@@ -2552,7 +2592,12 @@
 			</div>
 			{#each storyProgress.items as goal (goal.id)}
 				<div class="flex items-center justify-between gap-2 text-xs">
-					<span class={cn('flex items-center gap-1.5', goal.done ? 'text-system-green' : 'text-foreground')}>
+					<span
+						class={cn(
+							'flex items-center gap-1.5',
+							goal.done ? 'text-system-green' : 'text-foreground'
+						)}
+					>
 						<PixelIcon name={goal.done ? 'check' : 'chevron-right'} class="size-3.5 shrink-0" />
 						{goal.label}
 					</span>
@@ -2574,7 +2619,8 @@
 				<PixelIcon name="fire-solid" class="mt-0.5 size-3.5 shrink-0 text-system-red" />
 				<span>
 					<strong class="text-foreground">How You Lose:</strong>
-					PayLater debt hits $2,000, Stress hits 95 with Energy ≤ 10, or Day {storyProgress.story.deadlineDay} ends without completing your goals.
+					PayLater debt hits $2,000, Stress hits 95 with Energy ≤ 10, or Day {storyProgress.story
+						.deadlineDay} ends without completing your goals.
 				</span>
 			</div>
 		</div>
@@ -2622,18 +2668,18 @@
 				>
 					{isWin ? 'You Won' : 'Game Over'}
 				</span>
-				<span class="metric-num text-[11px] uppercase text-muted-foreground">
+				<span class="metric-num text-[11px] text-muted-foreground uppercase">
 					{scenarioTitle} · Day {game.day}
 				</span>
 			</div>
 			<Dialog.Title class="apple-title pt-1 uppercase">{endTitle}</Dialog.Title>
 			{#if isWin}
 				<div class="mt-1 flex items-center gap-2">
-					<span class="bg-primary px-2 py-0.5 text-[10px] uppercase text-white">
+					<span class="bg-primary px-2 py-0.5 text-[10px] text-white uppercase">
 						{endingArchetype.title}
 					</span>
 					{#if game.hardcoreMode}
-						<span class="bg-system-red px-2 py-0.5 text-[10px] uppercase text-white">
+						<span class="bg-system-red px-2 py-0.5 text-[10px] text-white uppercase">
 							HARDCORE
 						</span>
 					{/if}
@@ -2648,7 +2694,7 @@
 		<!-- How you played: your choices quoted back to you -->
 		{@const verdict = goalVerdict(game)}
 		<section class="pixel-inset space-y-1.5 p-2.5" aria-label="How you played">
-			<div class="text-[10px] uppercase text-muted-foreground">How you played</div>
+			<div class="text-[10px] text-muted-foreground uppercase">How you played</div>
 			<ul class="space-y-1 text-[11px] leading-snug text-foreground">
 				{#each pathEpilogue(game) as line (line)}
 					<li>{line}</li>
@@ -2662,15 +2708,17 @@
 		<!-- Final Scorecard -->
 		<div class="grid grid-cols-2 gap-2">
 			<div class="pixel-inset p-2.5">
-				<div class="text-[10px] uppercase text-muted-foreground">Final Health</div>
-				<div class="metric-num mt-0.5 text-base text-foreground">{game.vitality.toFixed(0)}/100</div>
+				<div class="text-[10px] text-muted-foreground uppercase">Final Health</div>
+				<div class="metric-num mt-0.5 text-base text-foreground">
+					{game.vitality.toFixed(0)}/100
+				</div>
 			</div>
 			<div class="pixel-inset p-2.5">
-				<div class="text-[10px] uppercase text-muted-foreground">Final Stress</div>
+				<div class="text-[10px] text-muted-foreground uppercase">Final Stress</div>
 				<div class="metric-num mt-0.5 text-base text-foreground">{game.stress.toFixed(0)}/100</div>
 			</div>
 			<div class="pixel-inset p-2.5">
-				<div class="text-[10px] uppercase text-muted-foreground">Net Worth</div>
+				<div class="text-[10px] text-muted-foreground uppercase">Net Worth</div>
 				<div
 					class={cn(
 						'metric-num mt-0.5 text-base',
@@ -2681,7 +2729,7 @@
 				</div>
 			</div>
 			<div class="pixel-inset p-2.5">
-				<div class="text-[10px] uppercase text-muted-foreground">PayLater Debt</div>
+				<div class="text-[10px] text-muted-foreground uppercase">PayLater Debt</div>
 				<div class="metric-num mt-0.5 text-base text-foreground">{formatCurrency(game.debt)}</div>
 			</div>
 		</div>
@@ -2745,7 +2793,7 @@
 							<PixelIcon name="chevron-left" class="size-3" />
 							Prev
 						</button>
-						<span class="metric-num px-1 text-[10px] uppercase text-muted-foreground">
+						<span class="metric-num px-1 text-[10px] text-muted-foreground uppercase">
 							{safeInspectIdx + 1}/{orderedToasts.length}
 						</span>
 						<button
@@ -2757,7 +2805,7 @@
 							<PixelIcon name="chevron-right" class="size-3" />
 						</button>
 					{:else}
-						<span class="metric-num text-[10px] uppercase text-muted-foreground">
+						<span class="metric-num text-[10px] text-muted-foreground uppercase">
 							Alert 1 / 1
 						</span>
 					{/if}
@@ -2777,7 +2825,7 @@
 					<SenderAvatar platform={inspectedToast.platform} handle={inspectedToast.handle} />
 					<div class="min-w-0">
 						<div class="truncate text-xs text-foreground">{inspectedToast.handle}</div>
-						<div class="text-[10px] uppercase text-muted-foreground">
+						<div class="text-[10px] text-muted-foreground uppercase">
 							{inspectedToast.platform} · {inspectedToast.timestampLabel}
 						</div>
 					</div>
@@ -2789,7 +2837,9 @@
 			<NotificationMedia card={inspectedToast} size="banner" />
 
 			{#if showBsXray}
-				<div class="flex items-center justify-between gap-2 border-2 border-system-red bg-system-red/10 px-2.5 py-1.5 text-[10px] uppercase text-system-red">
+				<div
+					class="flex items-center justify-between gap-2 border-2 border-system-red bg-system-red/10 px-2.5 py-1.5 text-[10px] text-system-red uppercase"
+				>
 					<span>BS Detector X-Ray · Predatory Grift</span>
 					<span class="metric-num">
 						{inspectedToast.dailyCost > 0
@@ -2805,14 +2855,14 @@
 
 			<!-- Satire Fine Print / Reality Note -->
 			<div class="pixel-inset p-2.5 text-[11px] leading-relaxed text-muted-foreground">
-				<span class="uppercase text-primary">Reality Check: </span>
+				<span class="text-primary uppercase">Reality Check: </span>
 				{inspectedToast.satireHook}
 			</div>
 
 			<!-- Clear Cost, Daily Burn & Time Breakdown -->
 			<div class="grid grid-cols-3 gap-1.5 text-center">
 				<div class="pixel-inset p-2">
-					<div class="text-[9px] uppercase text-muted-foreground">Upfront</div>
+					<div class="text-[9px] text-muted-foreground uppercase">Upfront</div>
 					<div class="metric-num mt-0.5 text-xs text-foreground">
 						{inspectedToast.upfrontCost > 0
 							? `$${inspectedToast.upfrontCost}`
@@ -2822,7 +2872,7 @@
 					</div>
 				</div>
 				<div class="pixel-inset p-2">
-					<div class="text-[9px] uppercase text-muted-foreground">Daily</div>
+					<div class="text-[9px] text-muted-foreground uppercase">Daily</div>
 					<div class="metric-num mt-0.5 text-xs text-foreground">
 						{#if inspectedToast.dailyLivingSavings}
 							+${inspectedToast.dailyLivingSavings.toFixed(2)}/d
@@ -2834,7 +2884,7 @@
 					</div>
 				</div>
 				<div class="pixel-inset p-2">
-					<div class="text-[9px] uppercase text-muted-foreground">Time Load</div>
+					<div class="text-[9px] text-muted-foreground uppercase">Time Load</div>
 					<div class="metric-num mt-0.5 text-xs text-foreground">
 						{inspectedToast.dailyTimeMinutes >= 0 ? '+' : ''}{inspectedToast.dailyTimeMinutes}m/d
 					</div>
@@ -2858,7 +2908,9 @@
 						onclick={() => handleInspectDecide(inspectedToast.id, 'adopt_paylater')}
 						class="pixel-btn-paylater metric-num min-h-9 flex-1 px-3 py-1.5 text-[11px] uppercase disabled:opacity-45"
 					>
-						<span class="font-bold">Pay in 4</span> · ${(inspectedToast.upfrontCost * 0.25).toFixed(0)}
+						<span class="font-bold">Pay in 4</span> · ${(inspectedToast.upfrontCost * 0.25).toFixed(
+							0
+						)}
 					</button>
 				{/if}
 
@@ -2884,7 +2936,7 @@
 				<div class="flex items-center gap-2.5">
 					<SenderAvatar platform={dilemma.platform} handle={dilemma.handle} />
 					<div class="min-w-0">
-						<span class="text-[10px] uppercase text-primary">
+						<span class="text-[10px] text-primary uppercase">
 							Day {game.day} · Story Event
 						</span>
 						<div class="truncate text-xs text-muted-foreground">{dilemma.handle}</div>
@@ -2921,7 +2973,9 @@
 
 <!-- MID-RUN 3D MIRROR / WARDROBE EDITOR MODAL -->
 <Dialog.Root bind:open={mirrorDialogOpen}>
-	<Dialog.Content class="pixel-panel max-h-[90dvh] max-w-lg grid-cols-[minmax(0,1fr)] overflow-y-auto">
+	<Dialog.Content
+		class="pixel-panel max-h-[90dvh] max-w-lg grid-cols-[minmax(0,1fr)] overflow-y-auto"
+	>
 		<Dialog.Header class="pr-10 text-left">
 			<Dialog.Title class="apple-title flex items-center gap-2 uppercase">
 				<PixelIcon name="user" class="size-4 text-primary" />
@@ -2936,10 +2990,14 @@
 			<!-- Your body: changes with workouts and food over the run -->
 			<div class="pixel-inset flex flex-col gap-2 p-2.5">
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-					<span class="text-[10px] uppercase text-muted-foreground">Your body</span>
+					<span class="text-[10px] text-muted-foreground uppercase">Your body</span>
 					<span class="metric-num text-foreground">{game.avatar.heightCm ?? 175} cm</span>
-					<span class="metric-num text-foreground">Muscle {(game.avatar.muscle ?? 45).toFixed(1)}</span>
-					<span class="metric-num text-foreground">Body fat {(game.avatar.bodyFat ?? 35).toFixed(1)}</span>
+					<span class="metric-num text-foreground">
+						Muscle {(game.avatar.muscle ?? 45).toFixed(1)}
+					</span>
+					<span class="metric-num text-foreground">
+						Body fat {(game.avatar.bodyFat ?? 35).toFixed(1)}
+					</span>
 				</div>
 				<BodyEffects
 					heightCm={game.avatar.heightCm}
@@ -2948,13 +3006,14 @@
 					roomUpgrades={game.roomUpgrades ?? []}
 				/>
 				<p class="text-[10px] text-muted-foreground">
-					Workouts build muscle and burn fat. Ramen and espresso deliveries add fat; salads and oats trim it.
+					Workouts build muscle and burn fat. Ramen and espresso deliveries add fat; salads and oats
+					trim it.
 				</p>
 			</div>
 
 			<!-- Hair Style -->
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[10px] uppercase text-muted-foreground">Hair Style</span>
+				<span class="text-[10px] text-muted-foreground uppercase">Hair Style</span>
 				<div class="grid grid-cols-5 gap-1">
 					{#each HAIR_STYLE_OPTIONS as opt (opt.id)}
 						<button
@@ -2980,7 +3039,7 @@
 
 			<!-- Hair Color -->
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[10px] uppercase text-muted-foreground">Hair Color</span>
+				<span class="text-[10px] text-muted-foreground uppercase">Hair Color</span>
 				<div class="grid grid-cols-6 gap-1">
 					{#each HAIR_COLOR_OPTIONS as opt (opt.id)}
 						<button
@@ -2991,7 +3050,9 @@
 							onclick={() => handleAvatarStylePatch({ hairColor: opt.id })}
 							class={cn(
 								'h-8 border-2',
-								game.avatar.hairColor === opt.id ? 'border-primary ring-2 ring-primary' : 'border-border'
+								game.avatar.hairColor === opt.id
+									? 'border-primary ring-2 ring-primary'
+									: 'border-border'
 							)}
 							style={`background:${opt.hex};`}
 						></button>
@@ -3001,7 +3062,7 @@
 
 			<!-- Top -->
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[10px] uppercase text-muted-foreground">Top</span>
+				<span class="text-[10px] text-muted-foreground uppercase">Top</span>
 				<div class="grid grid-cols-5 gap-1">
 					{#each TOP_OPTIONS as opt (opt.id)}
 						<button
@@ -3013,7 +3074,12 @@
 								game.avatar.outfit === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
 							)}
 						>
-							<PixelOptionThumb kind="top" value={opt.id} skinTone={game.avatar.skinTone} class="size-7" />
+							<PixelOptionThumb
+								kind="top"
+								value={opt.id}
+								skinTone={game.avatar.skinTone}
+								class="size-7"
+							/>
 							{opt.label}
 						</button>
 					{/each}
@@ -3022,7 +3088,7 @@
 
 			<!-- Bottoms -->
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[10px] uppercase text-muted-foreground">Bottoms</span>
+				<span class="text-[10px] text-muted-foreground uppercase">Bottoms</span>
 				<div class="grid grid-cols-4 gap-1">
 					{#each PANTS_OPTIONS as opt (opt.id)}
 						<button
@@ -3034,7 +3100,12 @@
 								game.avatar.pants === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
 							)}
 						>
-							<PixelOptionThumb kind="pants" value={opt.id} skinTone={game.avatar.skinTone} class="size-7" />
+							<PixelOptionThumb
+								kind="pants"
+								value={opt.id}
+								skinTone={game.avatar.skinTone}
+								class="size-7"
+							/>
 							{opt.label}
 						</button>
 					{/each}
@@ -3043,7 +3114,7 @@
 
 			<!-- Shoes -->
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[10px] uppercase text-muted-foreground">Shoes</span>
+				<span class="text-[10px] text-muted-foreground uppercase">Shoes</span>
 				<div class="grid grid-cols-6 gap-1">
 					{#each SHOE_OPTIONS as opt (opt.id)}
 						<button
@@ -3055,7 +3126,12 @@
 								game.avatar.shoes === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
 							)}
 						>
-							<PixelOptionThumb kind="shoes" value={opt.id} skinTone={game.avatar.skinTone} class="size-7" />
+							<PixelOptionThumb
+								kind="shoes"
+								value={opt.id}
+								skinTone={game.avatar.skinTone}
+								class="size-7"
+							/>
 							{opt.label}
 						</button>
 					{/each}
@@ -3064,7 +3140,7 @@
 
 			<!-- Expression -->
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[10px] uppercase text-muted-foreground">Mood</span>
+				<span class="text-[10px] text-muted-foreground uppercase">Mood</span>
 				<div class="grid grid-cols-4 gap-1">
 					{#each MOOD_OPTIONS as opt (opt.id)}
 						<button
@@ -3098,7 +3174,9 @@
 <!-- KEYBOARD SHORTCUTS & CONTROLS HELP MODAL -->
 <!-- DECORATE: free paint / floor / lighting + shop furniture overview -->
 <Dialog.Root bind:open={decorDialogOpen}>
-	<Dialog.Content class="pixel-panel max-h-[90dvh] max-w-lg grid-cols-[minmax(0,1fr)] overflow-y-auto">
+	<Dialog.Content
+		class="pixel-panel max-h-[90dvh] max-w-lg grid-cols-[minmax(0,1fr)] overflow-y-auto"
+	>
 		<Dialog.Header class="pr-10 text-left">
 			<Dialog.Title class="apple-title flex items-center gap-2 uppercase">
 				<PixelIcon name="home" class="size-4 text-primary" />
@@ -3112,7 +3190,7 @@
 
 		<div class="flex flex-col gap-3">
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[10px] uppercase text-muted-foreground">Wall Paint</span>
+				<span class="text-[10px] text-muted-foreground uppercase">Wall Paint</span>
 				<div class="grid grid-cols-4 gap-1 sm:grid-cols-7">
 					{#each WALL_PAINT_OPTIONS as opt (opt.id)}
 						<button
@@ -3136,7 +3214,7 @@
 			</div>
 
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[10px] uppercase text-muted-foreground">Floor</span>
+				<span class="text-[10px] text-muted-foreground uppercase">Floor</span>
 				<div class="grid grid-cols-3 gap-1 sm:grid-cols-6">
 					{#each FLOOR_STYLE_OPTIONS as opt (opt.id)}
 						<button
@@ -3160,7 +3238,7 @@
 			</div>
 
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[10px] uppercase text-muted-foreground">Lighting Mood</span>
+				<span class="text-[10px] text-muted-foreground uppercase">Lighting Mood</span>
 				<div class="grid grid-cols-2 gap-1 sm:grid-cols-4">
 					{#each LIGHT_MOOD_OPTIONS as opt (opt.id)}
 						<button
@@ -3180,8 +3258,9 @@
 			</div>
 
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[10px] uppercase text-muted-foreground">
-					Furniture · {ROOM_UPGRADES.filter((u) => ownedUpgrades.has(u.id)).length}/{ROOM_UPGRADES.length} owned
+				<span class="text-[10px] text-muted-foreground uppercase">
+					Furniture · {ROOM_UPGRADES.filter((u) => ownedUpgrades.has(u.id))
+						.length}/{ROOM_UPGRADES.length} owned
 				</span>
 				<ul class="flex flex-col gap-1">
 					{#each ROOM_UPGRADES as item (item.id)}
@@ -3193,7 +3272,7 @@
 								<div class="truncate text-[10px] text-muted-foreground">{item.effectLabel}</div>
 							</div>
 							{#if owned}
-								<span class="text-[10px] uppercase text-system-green">In room</span>
+								<span class="text-[10px] text-system-green uppercase">In room</span>
 							{:else}
 								<span class="metric-num text-[10px] text-muted-foreground">${item.price}</span>
 							{/if}
@@ -3236,17 +3315,11 @@
 		</Dialog.Header>
 
 		<div class="pixel-inset flex flex-col gap-1.5 p-3 text-xs">
-			{#each [
-				['P', 'Open / Close Phone (Work, Shop, Invest, Stats, Log)'],
-				['S', 'Open Protocol Stack Cupboard'],
-				['1', 'End the day (sleep)'],
-				['A / D', 'Try / Skip active alert'],
-				['L', 'Toggle cozy Lo-Fi & Rain music'],
-				['M', 'Mute / Unmute retro SFX'],
-				['?', 'Toggle this shortcuts guide']
-			] as [keyLabel, desc] (keyLabel)}
+			{#each [['P', 'Open / Close Phone (Work, Shop, Invest, Stats, Log)'], ['S', 'Open Protocol Stack Cupboard'], ['1', 'End the day (sleep)'], ['A / D', 'Try / Skip active alert'], ['L', 'Toggle cozy Lo-Fi & Rain music'], ['M', 'Mute / Unmute retro SFX'], ['?', 'Toggle this shortcuts guide']] as [keyLabel, desc] (keyLabel)}
 				<div class="flex items-center justify-between gap-3">
-					<kbd class="border border-border bg-card px-1.5 py-0.5 text-[10px] uppercase text-primary">
+					<kbd
+						class="border border-border bg-card px-1.5 py-0.5 text-[10px] text-primary uppercase"
+					>
 						{keyLabel}
 					</kbd>
 					<span class="text-right text-[11px] text-foreground">{desc}</span>
@@ -3256,7 +3329,7 @@
 
 		<div class="pixel-inset flex items-center justify-between gap-2 px-3 py-2 text-xs">
 			<div>
-				<div class="text-[11px] uppercase text-foreground">Skill Mini-Games</div>
+				<div class="text-[11px] text-foreground uppercase">Skill Mini-Games</div>
 				<div class="text-[10px] text-muted-foreground">
 					5-second timing bonus on Desk, Workout &amp; Poster
 				</div>
