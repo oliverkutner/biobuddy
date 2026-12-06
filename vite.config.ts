@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { svelteDevtools } from '@sveltejs/vite-devtools-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-cloudflare';
@@ -19,5 +20,6 @@ export default defineConfig({
 			experimental: { remoteFunctions: true, forkPreloads: true }
 		})
 	],
-	devtools: { apply: 'serve', clientAuth: true }
+	devtools: { apply: 'serve', clientAuth: true },
+	test: { include: ['src/**/*.test.ts'] }
 });
