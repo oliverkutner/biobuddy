@@ -7,6 +7,8 @@
 		HairColor,
 		HairStyle,
 		Outfit,
+		Pants,
+		Shoes,
 		SkinTone
 	} from '#lib/schemas/onboarding.js';
 	import type { RoomObjectId, RunStatus, VisualGearTag, WeatherKind } from '#lib/sim/types.js';
@@ -22,6 +24,8 @@
 		hairColor: HairColor;
 		expression: Expression;
 		outfit: Outfit;
+		pants?: Pants;
+		shoes?: Shoes;
 		vitality?: number;
 		energy?: number;
 		stress?: number;
@@ -60,6 +64,8 @@
 		hairColor,
 		expression,
 		outfit,
+		pants,
+		shoes,
 		vitality = 64,
 		energy = 60,
 		stress = 38,
@@ -178,6 +184,8 @@
 				{hairColor}
 				{expression}
 				{outfit}
+				{pants}
+				{shoes}
 				{vitality}
 				{energy}
 				{stress}

@@ -12,8 +12,11 @@
 		HairColor,
 		HairStyle,
 		Outfit,
+		Pants,
+		Shoes,
 		SkinTone
 	} from '#lib/schemas/onboarding.js';
+	import { HAIR_COLORS, mixHex, PANTS, SHOES, TOPS } from '#lib/avatar/wardrobe.js';
 	import type { RoomObjectId, RunStatus, VisualGearTag, WeatherKind } from '#lib/sim/types.js';
 
 	interactivity();
@@ -28,6 +31,8 @@
 		hairColor: HairColor;
 		expression: Expression;
 		outfit: Outfit;
+		pants?: Pants;
+		shoes?: Shoes;
 		vitality?: number;
 		energy?: number;
 		stress?: number;
@@ -66,6 +71,8 @@
 		hairColor,
 		expression,
 		outfit,
+		pants = 'joggers',
+		shoes = 'sneakers',
 		vitality = 64,
 		energy = 60,
 		stress = 38,
@@ -100,48 +107,6 @@
 		olive: { skin: '#cf9d72', lip: '#984e45', iris: '#3d2d1e' },
 		caramel: { skin: '#a86c45', lip: '#783a33', iris: '#311f14' },
 		deep: { skin: '#6e422b', lip: '#562621', iris: '#1f120b' }
-	};
-
-	const HAIR_COLORS: Record<HairColor, string> = {
-		espresso: '#231e1d',
-		chestnut: '#5d371e',
-		blonde: '#d6ae55',
-		copper: '#b44a22',
-		silver: '#9aa8ba'
-	};
-
-	const OUTFIT_COLORS: Record<
-		Outfit,
-		{ top: string; sleeve: string; pants: string; shoe: string; accent: string }
-	> = {
-		hoodie: {
-			top: '#445063',
-			sleeve: '#3e4a5c',
-			pants: '#222731',
-			shoe: '#edf1f7',
-			accent: '#cbd5e1'
-		},
-		athleisure: {
-			top: '#118a7e',
-			sleeve: '#0f7e73',
-			pants: '#1e232c',
-			shoe: '#f1f5f9',
-			accent: '#5eead4'
-		},
-		linen: {
-			top: '#e7dfd2',
-			sleeve: '#dfd5c6',
-			pants: '#3f3a33',
-			shoe: '#d8cfc0',
-			accent: '#a99a84'
-		},
-		techvest: {
-			top: '#1e2531',
-			sleeve: '#f1f5f9',
-			pants: '#504a3f',
-			shoe: '#f8fafc',
-			accent: '#38bdf8'
-		}
 	};
 
 	const BODY_SCALES: Record<
@@ -295,6 +260,69 @@
 		return geo;
 	})();
 
+
+	// Hair shells are cut from the head's own lathe profile (same 8 facets), inflated
+	// outward. Unlike a generic sphere cap, the head can never poke through.
+	const HEAD_PROFILE: [number, number][] = [
+		[0.0, -0.145],
+		[0.048, -0.135],
+		[0.095, -0.098],
+		[0.124, -0.035],
+		[0.13, 0.03],
+		[0.126, 0.095],
+		[0.104, 0.142],
+		[0.056, 0.164],
+		[0.0, 0.17]
+	];
+
+	function hairShell(inflate: number, minY: number, phiStart = 0, phiLength = Math.PI * 2) {
+		const pts: THREE.Vector2[] = [];
+		for (let i = 0; i < HEAD_PROFILE.length; i++) {
+			const [r, y] = HEAD_PROFILE[i];
+			if (y < minY) {
+				const next = HEAD_PROFILE[i + 1];
+				if (next && next[1] > minY) {
+					const t = (minY - y) / (next[1] - y);
+					pts.push(new THREE.Vector2((r + (next[0] - r) * t) * inflate, minY * inflate));
+				}
+				continue;
+			}
+			pts.push(new THREE.Vector2(r * inflate, y * inflate + (inflate - 1) * 0.04));
+		}
+		const geo = new THREE.LatheGeometry(pts, 8, phiStart, phiLength);
+		geo.scale(0.96, 1.0, 1.04);
+		geo.computeVertexNormals();
+		return geo;
+	}
+
+	// Crown stops above the brows; the back/sides piece skips the face (front 120°)
+	const SIDES_START = Math.PI / 3;
+	const SIDES_LENGTH = (Math.PI * 4) / 3;
+	const HAIR_SHELLS = {
+		tight: { crown: hairShell(1.025, 0.08), sides: hairShell(1.025, 0.0, SIDES_START, SIDES_LENGTH) },
+		short: { crown: hairShell(1.065, 0.085), sides: hairShell(1.065, 0.0, SIDES_START, SIDES_LENGTH) },
+		full: { crown: hairShell(1.085, 0.085), sides: hairShell(1.085, -0.02, SIDES_START, SIDES_LENGTH) },
+		long: {
+			crown: hairShell(1.1, 0.08),
+			sides: hairShell(1.1, -0.125, Math.PI / 4, (Math.PI * 3) / 2)
+		}
+	};
+
+	// Big soft clusters for the afro (kept off the face)
+	const AFRO_CLUSTERS: [number, number, number, number][] = [
+		[0, 0.2, -0.02, 0.11],
+		[-0.1, 0.17, 0.01, 0.095],
+		[0.1, 0.17, 0.01, 0.095],
+		[-0.15, 0.08, -0.04, 0.09],
+		[0.15, 0.08, -0.04, 0.09],
+		[0, 0.15, -0.12, 0.11],
+		[-0.11, 0.06, -0.12, 0.09],
+		[0.11, 0.06, -0.12, 0.09],
+		[0, 0.03, -0.16, 0.09],
+		[-0.05, 0.21, 0.07, 0.07],
+		[0.05, 0.21, 0.07, 0.07]
+	];
+
 	// Low-poly curly crown clusters (icosahedrons)
 	const CURL_CLUSTERS: [number, number, number, number][] = [
 		[0, 0.162, -0.01, 0.072],
@@ -314,8 +342,20 @@
 	];
 
 	const skinMat = $derived(SKIN_COLORS[skinTone]);
-	const hairHex = $derived(HAIR_COLORS[hairColor]);
-	const outfitMat = $derived(OUTFIT_COLORS[outfit]);
+	const hairHex = $derived((HAIR_COLORS[hairColor] ?? HAIR_COLORS.espresso).hex);
+	const fadeHex = $derived(mixHex(hairHex, skinMat.skin, 0.55));
+	const topMeta = $derived(TOPS[outfit] ?? TOPS.hoodie);
+	const pantsMeta = $derived(PANTS[pants] ?? PANTS.joggers);
+	const shoeMeta = $derived(SHOES[shoes] ?? SHOES.sneakers);
+	// Sleeve length decides which arm segments show skin
+	const armUpperColor = $derived(topMeta.sleeves === 'none' ? skinMat.skin : topMeta.sleeve);
+	const armLowerColor = $derived(topMeta.sleeves === 'long' ? topMeta.sleeve : skinMat.skin);
+	// Shorts show shins; a skirt shows both (the skirt itself hangs from the hips)
+	const thighColor = $derived(pantsMeta.fit === 'skirt' ? skinMat.skin : pantsMeta.color);
+	const shinColor = $derived(
+		pantsMeta.fit === 'long' || pantsMeta.fit === 'tight' ? pantsMeta.color : skinMat.skin
+	);
+	const legFit = $derived(pantsMeta.fit === 'tight' ? 0.9 : 1);
 	const body = $derived.by(() => {
 		if (heightCm !== undefined || muscle !== undefined || bodyFat !== undefined) {
 			const hNorm = Math.max(0, Math.min(1, ((heightCm ?? 175) - 150) / 50));
@@ -525,6 +565,10 @@
 	onDestroy(() => {
 		torsoGeometry.dispose();
 		headGeometry.dispose();
+		for (const set of Object.values(HAIR_SHELLS)) {
+			set.crown.dispose();
+			set.sides.dispose();
+		}
 		toonGradient.dispose();
 		for (const pair of Object.values(floorTextures)) {
 			pair.light.dispose();
@@ -2357,62 +2401,113 @@
 	rotation={[0, charYaw, 0]}
 	scale={[1, body.height, 1]}
 >
-	<!-- LEGS & BLOCKY SNEAKERS (Pivoted at Hips for Retro Walk Cycle) -->
-	<T.Group>
-		<!-- Left Leg -->
-		<T.Group position={[-0.095 * body.hipX, 0.82, 0]} rotation={[walkSwing, 0, 0]}>
-			<T.Group position={[0, -0.82, 0]}>
-				<T.Mesh position={[0, 0.65, 0]}>
-					<T.CylinderGeometry args={[0.072 * body.limb, 0.056 * body.limb, 0.4, 6]} />
-					<T.MeshToonMaterial color={outfitMat.pants} gradientMap={toonGradient} />
+	<!-- LEGS, BOTTOMS & SHOES (Pivoted at Hips for Retro Walk Cycle) -->
+	{#snippet shoe()}
+		{@const shoeColor = gearSet.has('walking_shoes') ? '#22c55e' : shoeMeta.color}
+		<T.Group position={[0, 0.046, 0.032]}>
+			{#if shoeMeta.kind === 'slide'}
+				<!-- Socks & slides -->
+				<T.Mesh position={[0, 0.07, -0.03]}>
+					<T.CylinderGeometry args={[0.047 * body.limb, 0.045 * body.limb, 0.11, 6]} />
+					<T.MeshToonMaterial color="#f8fafc" gradientMap={toonGradient} />
 				</T.Mesh>
-				<T.Mesh position={[0, 0.28, 0]}>
-					<T.CylinderGeometry args={[0.054 * body.limb, 0.044 * body.limb, 0.38, 6]} />
-					<T.MeshToonMaterial color={outfitMat.pants} gradientMap={toonGradient} />
+				<T.Mesh position={[0, 0.0, 0]}>
+					<T.BoxGeometry args={[0.104 * body.limb, 0.03, 0.08 * body.limb]} />
+					<T.MeshToonMaterial color={shoeColor} gradientMap={toonGradient} />
 				</T.Mesh>
-				<!-- Chunky Retro Sneaker -->
-				<T.Group position={[0, 0.046, 0.032]}>
-					<T.Mesh position={[0, 0.012, 0]}>
-						<T.BoxGeometry args={[0.105 * body.limb, 0.065, 0.17 * body.limb]} />
-						<T.MeshToonMaterial
-							color={gearSet.has('walking_shoes') ? '#22c55e' : outfitMat.shoe}
-							gradientMap={toonGradient}
-						/>
+				<T.Mesh position={[0, -0.028, 0]}>
+					<T.BoxGeometry args={[0.11 * body.limb, 0.03, 0.176 * body.limb]} />
+					<T.MeshToonMaterial color={shoeMeta.sole} gradientMap={toonGradient} />
+				</T.Mesh>
+			{:else}
+				<T.Mesh position={[0, shoeMeta.kind === 'flat' ? 0.0 : 0.012, 0]}>
+					<T.BoxGeometry
+						args={[
+							0.105 * body.limb,
+							shoeMeta.kind === 'flat' ? 0.042 : 0.065,
+							0.17 * body.limb
+						]}
+					/>
+					<T.MeshToonMaterial color={shoeColor} gradientMap={toonGradient} />
+				</T.Mesh>
+				{#if shoeMeta.kind === 'high'}
+					<!-- Boot shaft -->
+					<T.Mesh position={[0, 0.085, -0.03]}>
+						<T.BoxGeometry args={[0.1 * body.limb, 0.12, 0.11 * body.limb]} />
+						<T.MeshToonMaterial color={shoeColor} gradientMap={toonGradient} />
 					</T.Mesh>
-					<T.Mesh position={[0, -0.032, 0]}>
-						<T.BoxGeometry args={[0.112 * body.limb, 0.026, 0.178 * body.limb]} />
-						<T.MeshToonMaterial color="#f8fafc" gradientMap={toonGradient} />
+				{:else if shoeMeta.kind === 'low'}
+					<!-- Laces -->
+					<T.Mesh position={[0, 0.046, 0.04]}>
+						<T.BoxGeometry args={[0.05, 0.008, 0.06]} />
+						<T.MeshBasicMaterial color="#f8fafc" />
 					</T.Mesh>
-				</T.Group>
-			</T.Group>
+				{:else if shoeMeta.kind === 'toe'}
+					<!-- Five-toe "barefoot" shoes -->
+					{#each [-0.036, -0.012, 0.012, 0.034] as tx (tx)}
+						<T.Mesh position={[tx * body.limb, 0.0, 0.092 * body.limb]}>
+							<T.BoxGeometry args={[0.018, 0.034, 0.02]} />
+							<T.MeshToonMaterial color={shoeColor} gradientMap={toonGradient} />
+						</T.Mesh>
+					{/each}
+				{/if}
+				<T.Mesh position={[0, -0.032, 0]}>
+					<T.BoxGeometry args={[0.112 * body.limb, 0.026, 0.178 * body.limb]} />
+					<T.MeshToonMaterial color={shoeMeta.sole} gradientMap={toonGradient} />
+				</T.Mesh>
+			{/if}
 		</T.Group>
+	{/snippet}
 
-		<!-- Right Leg -->
-		<T.Group position={[0.095 * body.hipX, 0.82, 0]} rotation={[-walkSwing, 0, 0]}>
+	{#snippet leg(side: number)}
+		<T.Group position={[side * 0.095 * body.hipX, 0.82, 0]} rotation={[-side * walkSwing, 0, 0]}>
 			<T.Group position={[0, -0.82, 0]}>
 				<T.Mesh position={[0, 0.65, 0]}>
-					<T.CylinderGeometry args={[0.072 * body.limb, 0.056 * body.limb, 0.4, 6]} />
-					<T.MeshToonMaterial color={outfitMat.pants} gradientMap={toonGradient} />
+					<T.CylinderGeometry
+						args={[0.072 * body.limb * legFit, 0.056 * body.limb * legFit, 0.4, 6]}
+					/>
+					<T.MeshToonMaterial color={thighColor} gradientMap={toonGradient} />
 				</T.Mesh>
+				{#if pants === 'cargo'}
+					<!-- Cargo pocket -->
+					<T.Mesh position={[side * 0.066 * body.limb, 0.6, 0]}>
+						<T.BoxGeometry args={[0.02, 0.1, 0.07]} />
+						<T.MeshToonMaterial color={pantsMeta.accent} gradientMap={toonGradient} />
+					</T.Mesh>
+				{:else if pantsMeta.fit === 'shorts'}
+					<!-- Shorts hem -->
+					<T.Mesh position={[0, 0.47, 0]}>
+						<T.CylinderGeometry args={[0.062 * body.limb, 0.062 * body.limb, 0.03, 6]} />
+						<T.MeshToonMaterial color={pantsMeta.accent} gradientMap={toonGradient} />
+					</T.Mesh>
+				{/if}
 				<T.Mesh position={[0, 0.28, 0]}>
-					<T.CylinderGeometry args={[0.054 * body.limb, 0.044 * body.limb, 0.38, 6]} />
-					<T.MeshToonMaterial color={outfitMat.pants} gradientMap={toonGradient} />
+					<T.CylinderGeometry
+						args={[0.054 * body.limb * legFit, 0.044 * body.limb * legFit, 0.38, 6]}
+					/>
+					<T.MeshToonMaterial color={shinColor} gradientMap={toonGradient} />
 				</T.Mesh>
-				<T.Group position={[0, 0.046, 0.032]}>
-					<T.Mesh position={[0, 0.012, 0]}>
-						<T.BoxGeometry args={[0.105 * body.limb, 0.065, 0.17 * body.limb]} />
-						<T.MeshToonMaterial
-							color={gearSet.has('walking_shoes') ? '#22c55e' : outfitMat.shoe}
-							gradientMap={toonGradient}
-						/>
+				{#if pants === 'jeans'}
+					<!-- Rolled cuff -->
+					<T.Mesh position={[0, 0.11, 0]}>
+						<T.CylinderGeometry args={[0.05 * body.limb, 0.05 * body.limb, 0.034, 6]} />
+						<T.MeshToonMaterial color={pantsMeta.accent} gradientMap={toonGradient} />
 					</T.Mesh>
-					<T.Mesh position={[0, -0.032, 0]}>
-						<T.BoxGeometry args={[0.112 * body.limb, 0.026, 0.178 * body.limb]} />
-						<T.MeshToonMaterial color="#f8fafc" gradientMap={toonGradient} />
-					</T.Mesh>
-				</T.Group>
+				{/if}
+				{@render shoe()}
 			</T.Group>
 		</T.Group>
+	{/snippet}
+
+	<T.Group>
+		{@render leg(-1)}
+		{@render leg(1)}
+		{#if pantsMeta.fit === 'skirt'}
+			<T.Mesh position={[0, 0.68, 0]} scale={[body.hipX, 1, body.torsoZ * 0.85]}>
+				<T.CylinderGeometry args={[0.16, 0.24, 0.3, 8]} />
+				<T.MeshToonMaterial color={pantsMeta.color} gradientMap={toonGradient} />
+			</T.Mesh>
+		{/if}
 	</T.Group>
 
 	<!-- UPPER BODY (Stepped Retro Breathing, Sway, Action Squats & Fatigue Slouch) -->
@@ -2420,25 +2515,25 @@
 		<!-- Low-Poly Faceted Torso -->
 		<T.Mesh
 			geometry={torsoGeometry}
-			scale={[body.torsoX, 1, body.torsoZ]}
+			scale={[body.torsoX * topMeta.bulk, 1, body.torsoZ * topMeta.bulk]}
 			position={[0, 0, 0]}
 		>
-			<T.MeshToonMaterial color={outfitMat.top} gradientMap={toonGradient} />
+			<T.MeshToonMaterial color={topMeta.top} gradientMap={toonGradient} />
 		</T.Mesh>
 
-		<!-- Outfit Accents -->
+		<!-- Top Details -->
 		{#if outfit === 'hoodie'}
 			<T.Mesh position={[0, 0.54, -0.03]} rotation={[0.35, 0, 0]} scale={[body.torsoX, 1, 1]}>
 				<T.TorusGeometry args={[0.095, 0.034, 6, 8]} />
-				<T.MeshToonMaterial color={outfitMat.top} gradientMap={toonGradient} />
+				<T.MeshToonMaterial color={topMeta.top} gradientMap={toonGradient} />
 			</T.Mesh>
 			<T.Mesh position={[-0.032, 0.44, 0.122 * body.torsoZ]}>
 				<T.BoxGeometry args={[0.012, 0.14, 0.012]} />
-				<T.MeshBasicMaterial color={outfitMat.accent} />
+				<T.MeshBasicMaterial color={topMeta.accent} />
 			</T.Mesh>
 			<T.Mesh position={[0.032, 0.44, 0.122 * body.torsoZ]}>
 				<T.BoxGeometry args={[0.012, 0.14, 0.012]} />
-				<T.MeshBasicMaterial color={outfitMat.accent} />
+				<T.MeshBasicMaterial color={topMeta.accent} />
 			</T.Mesh>
 		{:else if outfit === 'techvest'}
 			<T.Mesh position={[0, 0.28, 0.132 * body.torsoZ]}>
@@ -2447,24 +2542,78 @@
 			</T.Mesh>
 			<T.Mesh position={[0.065 * body.torsoX, 0.39, 0.128 * body.torsoZ]}>
 				<T.BoxGeometry args={[0.048, 0.016, 0.012]} />
-				<T.MeshBasicMaterial color={outfitMat.accent} />
+				<T.MeshBasicMaterial color={topMeta.accent} />
 			</T.Mesh>
 		{:else if outfit === 'athleisure'}
 			<T.Mesh position={[0, 0.47, 0.124 * body.torsoZ]}>
 				<T.BoxGeometry args={[0.018, 0.16, 0.014]} />
-				<T.MeshBasicMaterial color={outfitMat.accent} />
+				<T.MeshBasicMaterial color={topMeta.accent} />
 			</T.Mesh>
+		{:else if outfit === 'linen'}
+			<T.Mesh position={[0, 0.3, 0.13 * body.torsoZ]}>
+				<T.BoxGeometry args={[0.02, 0.4, 0.01]} />
+				<T.MeshBasicMaterial color={topMeta.accent} />
+			</T.Mesh>
+		{:else if outfit === 'tee'}
+			<T.Mesh position={[0, 0.38, 0.13 * body.torsoZ]}>
+				<T.BoxGeometry args={[0.06, 0.05, 0.01]} />
+				<T.MeshBasicMaterial color={topMeta.accent} />
+			</T.Mesh>
+		{:else if outfit === 'turtleneck'}
+			<T.Mesh position={[0, 0.6, 0]}>
+				<T.CylinderGeometry args={[0.074 * body.headX, 0.08 * body.headX, 0.1, 8]} />
+				<T.MeshToonMaterial color={topMeta.top} gradientMap={toonGradient} />
+			</T.Mesh>
+		{:else if outfit === 'blazer'}
+			<!-- Open blazer over a white shirt -->
+			<T.Mesh position={[0, 0.3, 0.133 * body.torsoZ]}>
+				<T.BoxGeometry args={[0.06, 0.44, 0.01]} />
+				<T.MeshBasicMaterial color="#f8fafc" />
+			</T.Mesh>
+			<T.Mesh position={[-0.045, 0.42, 0.136 * body.torsoZ]} rotation={[0, 0, -0.35]}>
+				<T.BoxGeometry args={[0.03, 0.16, 0.012]} />
+				<T.MeshBasicMaterial color={topMeta.accent} />
+			</T.Mesh>
+			<T.Mesh position={[0.045, 0.42, 0.136 * body.torsoZ]} rotation={[0, 0, 0.35]}>
+				<T.BoxGeometry args={[0.03, 0.16, 0.012]} />
+				<T.MeshBasicMaterial color={topMeta.accent} />
+			</T.Mesh>
+		{:else if outfit === 'flannel'}
+			<!-- Check pattern -->
+			{#each [0.16, 0.3, 0.44] as y (y)}
+				<T.Mesh position={[0, y, 0.128 * body.torsoZ]}>
+					<T.BoxGeometry args={[0.26 * body.torsoX, 0.022, 0.01]} />
+					<T.MeshBasicMaterial color={topMeta.accent} />
+				</T.Mesh>
+			{/each}
+			{#each [-0.06, 0.06] as x (x)}
+				<T.Mesh position={[x * body.torsoX, 0.3, 0.13 * body.torsoZ]}>
+					<T.BoxGeometry args={[0.02, 0.48, 0.01]} />
+					<T.MeshBasicMaterial color={topMeta.accent} />
+				</T.Mesh>
+			{/each}
+		{:else if outfit === 'puffer'}
+			<!-- Quilted bands -->
+			{#each [[0.12, 0.17], [0.26, 0.152], [0.4, 0.18]] as [y, r] (y)}
+				<T.Mesh
+					position={[0, y, 0]}
+					scale={[body.torsoX * topMeta.bulk * 1.03, 1, body.torsoZ * 0.7 * topMeta.bulk * 1.05]}
+				>
+					<T.CylinderGeometry args={[r, r, 0.022, 8, 1, true]} />
+					<T.MeshToonMaterial color={topMeta.accent} gradientMap={toonGradient} />
+				</T.Mesh>
+			{/each}
 		{/if}
 
 		<!-- LEFT ARM -->
 		<T.Group position={[-body.shoulderOffset, 0.48, 0]} rotation={[0.06 - walkSwing * 0.7 + actionArmLeftX, 0, 0.1]}>
 			<T.Mesh>
 				<T.IcosahedronGeometry args={[0.058 * body.limb, 0]} />
-				<T.MeshToonMaterial color={outfitMat.sleeve} gradientMap={toonGradient} />
+				<T.MeshToonMaterial color={armUpperColor} gradientMap={toonGradient} />
 			</T.Mesh>
 			<T.Mesh position={[0, -0.14, 0]}>
 				<T.CylinderGeometry args={[0.05 * body.limb, 0.042 * body.limb, 0.26, 6]} />
-				<T.MeshToonMaterial color={outfitMat.sleeve} gradientMap={toonGradient} />
+				<T.MeshToonMaterial color={armUpperColor} gradientMap={toonGradient} />
 			</T.Mesh>
 			<!-- CGM Glucose Sensor Patch on Left Arm -->
 			{#if gearSet.has('cgm_patch')}
@@ -2475,7 +2624,7 @@
 			{/if}
 			<T.Mesh position={[0, -0.37, 0.025]} rotation={[-0.14, 0, 0]}>
 				<T.CylinderGeometry args={[0.04 * body.limb, 0.032 * body.limb, 0.24, 6]} />
-				<T.MeshToonMaterial color={outfitMat.sleeve} gradientMap={toonGradient} />
+				<T.MeshToonMaterial color={armLowerColor} gradientMap={toonGradient} />
 			</T.Mesh>
 			<!-- Blocky Retro Left Hand -->
 			<T.Mesh position={[0, -0.5, 0.042]}>
@@ -2501,15 +2650,15 @@
 		<T.Group position={[body.shoulderOffset, 0.48, 0]} rotation={[0.06 + walkSwing * 0.7 + actionArmRightX, 0, -0.1]}>
 			<T.Mesh>
 				<T.IcosahedronGeometry args={[0.058 * body.limb, 0]} />
-				<T.MeshToonMaterial color={outfitMat.sleeve} gradientMap={toonGradient} />
+				<T.MeshToonMaterial color={armUpperColor} gradientMap={toonGradient} />
 			</T.Mesh>
 			<T.Mesh position={[0, -0.14, 0]}>
 				<T.CylinderGeometry args={[0.05 * body.limb, 0.042 * body.limb, 0.26, 6]} />
-				<T.MeshToonMaterial color={outfitMat.sleeve} gradientMap={toonGradient} />
+				<T.MeshToonMaterial color={armUpperColor} gradientMap={toonGradient} />
 			</T.Mesh>
 			<T.Mesh position={[0, -0.37, 0.025]} rotation={[-0.14, 0, 0]}>
 				<T.CylinderGeometry args={[0.04 * body.limb, 0.032 * body.limb, 0.24, 6]} />
-				<T.MeshToonMaterial color={outfitMat.sleeve} gradientMap={toonGradient} />
+				<T.MeshToonMaterial color={armLowerColor} gradientMap={toonGradient} />
 			</T.Mesh>
 			<!-- Blocky Retro Right Hand -->
 			<T.Mesh position={[0, -0.5, 0.042]}>
@@ -2662,68 +2811,89 @@
 				</T.Mesh>
 			{/if}
 
-			<!-- LOW-POLY FACETED HAIRSTYLES -->
-			{#if hairStyle === 'buzz'}
-				<T.Mesh position={[0, 0.04, -0.008]} scale={[1.03 * body.headX, 1.03, 1.06]}>
-					<T.SphereGeometry args={[0.132, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
+			<!-- HAIRSTYLES: shells share the head's facets, details sit on top -->
+			{#snippet shells(set: { crown: THREE.BufferGeometry; sides: THREE.BufferGeometry }, color: string)}
+				<T.Mesh geometry={set.crown}>
+					<T.MeshToonMaterial {color} gradientMap={toonGradient} side={THREE.DoubleSide} />
+				</T.Mesh>
+				<T.Mesh geometry={set.sides}>
+					<T.MeshToonMaterial {color} gradientMap={toonGradient} side={THREE.DoubleSide} />
+				</T.Mesh>
+			{/snippet}
+			{#snippet hairBox(
+				pos: [number, number, number],
+				size: [number, number, number],
+				rot: [number, number, number] = [0, 0, 0]
+			)}
+				<T.Mesh position={pos} rotation={rot}>
+					<T.BoxGeometry args={size} />
 					<T.MeshToonMaterial color={hairHex} gradientMap={toonGradient} />
 				</T.Mesh>
-			{:else if hairStyle === 'messy'}
-				<T.Group>
-					<T.Mesh position={[0, 0.044, -0.012]} scale={[1.06 * body.headX, 1.07, 1.09]}>
-						<T.SphereGeometry args={[0.134, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58]} />
+			{/snippet}
+
+			<T.Group scale={[body.headX, 1, 1]}>
+				{#if hairStyle === 'buzz'}
+					{@render shells(HAIR_SHELLS.tight, hairHex)}
+				{:else if hairStyle === 'crew'}
+					{@render shells(HAIR_SHELLS.short, hairHex)}
+					{@render hairBox([0, 0.15, 0.1], [0.15, 0.035, 0.05], [0.5, 0, 0])}
+				{:else if hairStyle === 'messy'}
+					{@render shells(HAIR_SHELLS.full, hairHex)}
+					{@render hairBox([-0.04, 0.17, 0.08], [0.11, 0.05, 0.08], [0.55, -0.2, -0.35])}
+					{@render hairBox([0.05, 0.175, 0.06], [0.08, 0.045, 0.07], [0.35, 0.25, 0.4])}
+					{@render hairBox([0.0, 0.19, -0.03], [0.09, 0.045, 0.08], [-0.3, 0.4, 0.15])}
+				{:else if hairStyle === 'sidepart'}
+					{@render shells(HAIR_SHELLS.short, hairHex)}
+					{@render hairBox([0.02, 0.165, 0.085], [0.2, 0.04, 0.09], [0.45, 0, -0.18])}
+					{@render hairBox([-0.1, 0.13, 0.07], [0.05, 0.05, 0.08], [0.3, 0, 0.5])}
+				{:else if hairStyle === 'quiff'}
+					{@render shells(HAIR_SHELLS.short, hairHex)}
+					{@render hairBox([0, 0.2, 0.08], [0.15, 0.07, 0.1], [-0.45, 0, 0])}
+					{@render hairBox([0, 0.19, 0.0], [0.13, 0.05, 0.1], [-0.15, 0, 0])}
+				{:else if hairStyle === 'mohawk'}
+					{@render shells(HAIR_SHELLS.tight, fadeHex)}
+					{#each [[0.12, 0.06], [0.19, 0.0], [0.17, -0.07], [0.1, -0.13]] as [y, z] (z)}
+						{@render hairBox([0, y + 0.035, z], [0.035, 0.09, 0.075])}
+					{/each}
+				{:else if hairStyle === 'bob'}
+					{@render shells(HAIR_SHELLS.long, hairHex)}
+					{@render hairBox([0, 0.13, 0.115], [0.2, 0.05, 0.03], [0.25, 0, 0])}
+				{:else if hairStyle === 'long'}
+					{@render shells(HAIR_SHELLS.long, hairHex)}
+					{@render hairBox([0, -0.2, -0.1], [0.24, 0.24, 0.06], [0.12, 0, 0])}
+					{@render hairBox([-0.132, -0.13, 0.0], [0.04, 0.24, 0.09])}
+					{@render hairBox([0.132, -0.13, 0.0], [0.04, 0.24, 0.09])}
+				{:else if hairStyle === 'ponytail'}
+					{@render shells(HAIR_SHELLS.full, hairHex)}
+					<T.Mesh position={[0, 0.07, -0.148]}>
+						<T.BoxGeometry args={[0.05, 0.03, 0.03]} />
+						<T.MeshBasicMaterial color="#111827" />
+					</T.Mesh>
+					{@render hairBox([0, -0.05, -0.18], [0.06, 0.2, 0.055], [0.35, 0, 0])}
+				{:else if hairStyle === 'bun'}
+					{@render shells(HAIR_SHELLS.full, hairHex)}
+					<T.Mesh position={[0, 0.2, -0.07]}>
+						<T.IcosahedronGeometry args={[0.068, 1]} />
 						<T.MeshToonMaterial color={hairHex} gradientMap={toonGradient} />
 					</T.Mesh>
-					<!-- Chunky Low-Poly Hair Tufts -->
-					<T.Mesh position={[-0.025, 0.132, 0.072]} rotation={[0.45, -0.15, -0.35]}>
-						<T.BoxGeometry args={[0.12, 0.056, 0.088]} />
-						<T.MeshToonMaterial color={hairHex} gradientMap={toonGradient} />
-					</T.Mesh>
-					<T.Mesh position={[0.056, 0.122, 0.06]} rotation={[0.3, 0.25, 0.4]}>
-						<T.BoxGeometry args={[0.078, 0.048, 0.072]} />
-						<T.MeshToonMaterial color={hairHex} gradientMap={toonGradient} />
-					</T.Mesh>
-				</T.Group>
-			{:else if hairStyle === 'bob'}
-				<T.Group>
-					<T.Mesh position={[0, 0.04, -0.014]} scale={[1.09 * body.headX, 1.09, 1.12]}>
-						<T.SphereGeometry args={[0.136, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
-						<T.MeshToonMaterial color={hairHex} gradientMap={toonGradient} />
-					</T.Mesh>
-					<T.Mesh position={[-0.122 * body.headX, -0.02, -0.02]} rotation={[0, 0, 0.08]}>
-						<T.BoxGeometry args={[0.068, 0.2, 0.088]} />
-						<T.MeshToonMaterial color={hairHex} gradientMap={toonGradient} />
-					</T.Mesh>
-					<T.Mesh position={[0.122 * body.headX, -0.02, -0.02]} rotation={[0, 0, -0.08]}>
-						<T.BoxGeometry args={[0.068, 0.2, 0.088]} />
-						<T.MeshToonMaterial color={hairHex} gradientMap={toonGradient} />
-					</T.Mesh>
-					<T.Mesh position={[0, -0.02, -0.1]}>
-						<T.BoxGeometry args={[0.25 * body.headX, 0.2, 0.09]} />
-						<T.MeshToonMaterial color={hairHex} gradientMap={toonGradient} />
-					</T.Mesh>
-				</T.Group>
-			{:else if hairStyle === 'bun'}
-				<T.Group>
-					<T.Mesh position={[0, 0.04, -0.01]} scale={[1.05 * body.headX, 1.05, 1.08]}>
-						<T.SphereGeometry args={[0.133, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58]} />
-						<T.MeshToonMaterial color={hairHex} gradientMap={toonGradient} />
-					</T.Mesh>
-					<T.Mesh position={[0, 0.21, -0.024]}>
-						<T.IcosahedronGeometry args={[0.064, 0]} />
-						<T.MeshToonMaterial color={hairHex} gradientMap={toonGradient} />
-					</T.Mesh>
-				</T.Group>
-			{:else if hairStyle === 'curly'}
-				<T.Group scale={[body.headX, 1, 1]}>
+				{:else if hairStyle === 'curly'}
+					{@render shells(HAIR_SHELLS.full, hairHex)}
 					{#each CURL_CLUSTERS as [cx, cy, cz, cr], idx (idx)}
 						<T.Mesh position={[cx, cy, cz]}>
 							<T.IcosahedronGeometry args={[cr, 0]} />
 							<T.MeshToonMaterial color={hairHex} gradientMap={toonGradient} />
 						</T.Mesh>
 					{/each}
-				</T.Group>
-			{/if}
+				{:else if hairStyle === 'afro'}
+					{@render shells(HAIR_SHELLS.full, hairHex)}
+					{#each AFRO_CLUSTERS as [cx, cy, cz, cr], idx (idx)}
+						<T.Mesh position={[cx, cy, cz]}>
+							<T.IcosahedronGeometry args={[cr, 1]} />
+							<T.MeshToonMaterial color={hairHex} gradientMap={toonGradient} />
+						</T.Mesh>
+					{/each}
+				{/if}
+			</T.Group>
 
 			<!-- CHUNKY RETRO AMBER BLUE-BLOCKER GLASSES -->
 			{#if gearSet.has('amber_glasses')}

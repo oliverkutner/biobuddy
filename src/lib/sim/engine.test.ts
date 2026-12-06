@@ -34,6 +34,8 @@ function onboarding(
 			hairStyle: 'messy',
 			hairColor: 'espresso',
 			expression: 'skeptical',
+			pants: 'joggers',
+			shoes: 'sneakers',
 			outfit: 'hoodie',
 			starterItems: ['water-bottle'],
 			budgetPreset: preset,

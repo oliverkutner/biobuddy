@@ -91,6 +91,8 @@
 			hairStyle: 'messy',
 			hairColor: 'espresso',
 			expression: 'optimistic',
+			pants: 'joggers',
+			shoes: 'sneakers',
 			outfit:
 				preset === 'credit-curious' ? 'techvest' : preset === 'mid-burnout' ? 'linen' : 'hoodie',
 			budgetPreset: preset,

@@ -9,10 +9,60 @@ export const BodyTypeSchema = v.picklist(
 export const SexSchema = v.picklist(['female', 'male', 'unspecified']);
 
 export const SkinToneSchema = v.picklist(['porcelain', 'warm', 'olive', 'caramel', 'deep']);
-export const HairStyleSchema = v.picklist(['messy', 'buzz', 'bob', 'bun', 'curly']);
-export const HairColorSchema = v.picklist(['espresso', 'chestnut', 'blonde', 'copper', 'silver']);
+export const HairStyleSchema = v.picklist([
+	'messy',
+	'buzz',
+	'crew',
+	'sidepart',
+	'quiff',
+	'mohawk',
+	'bob',
+	'long',
+	'ponytail',
+	'bun',
+	'curly',
+	'afro',
+	'bald'
+]);
+export const HairColorSchema = v.picklist([
+	'espresso',
+	'black',
+	'chestnut',
+	'auburn',
+	'blonde',
+	'platinum',
+	'copper',
+	'silver',
+	'pink',
+	'blue',
+	'green',
+	'lilac'
+]);
 export const ExpressionSchema = v.picklist(['optimistic', 'skeptical', 'wired', 'chill']);
-export const OutfitSchema = v.picklist(['hoodie', 'athleisure', 'linen', 'techvest']);
+/** Top (kept as "outfit" so older saves still load) */
+export const OutfitSchema = v.picklist([
+	'hoodie',
+	'tee',
+	'athleisure',
+	'linen',
+	'techvest',
+	'turtleneck',
+	'blazer',
+	'flannel',
+	'puffer',
+	'tank'
+]);
+export const PantsSchema = v.picklist([
+	'joggers',
+	'jeans',
+	'chinos',
+	'shorts',
+	'cargo',
+	'leggings',
+	'trousers',
+	'skirt'
+]);
+export const ShoesSchema = v.picklist(['sneakers', 'runners', 'boots', 'loafers', 'slides', 'toeshoes']);
 
 export const StarterItemIdSchema = v.picklist([
 	'water-bottle',
@@ -82,6 +132,8 @@ export const AvatarStep2Schema = v.object({
 	hairColor: HairColorSchema,
 	expression: ExpressionSchema,
 	outfit: OutfitSchema,
+	pants: v.optional(PantsSchema, 'joggers'),
+	shoes: v.optional(ShoesSchema, 'sneakers'),
 	starterItems: v.pipe(
 		v.array(StarterItemIdSchema),
 		v.minLength(1, 'Pick at least 1 starter item from the thrift bin.'),
@@ -128,6 +180,8 @@ export type HairStyle = v.InferOutput<typeof HairStyleSchema>;
 export type HairColor = v.InferOutput<typeof HairColorSchema>;
 export type Expression = v.InferOutput<typeof ExpressionSchema>;
 export type Outfit = v.InferOutput<typeof OutfitSchema>;
+export type Pants = v.InferOutput<typeof PantsSchema>;
+export type Shoes = v.InferOutput<typeof ShoesSchema>;
 export type StarterItemId = v.InferOutput<typeof StarterItemIdSchema>;
 export type BudgetPreset = v.InferOutput<typeof BudgetPresetSchema>;
 export type PrimaryGoal = v.InferOutput<typeof PrimaryGoalSchema>;

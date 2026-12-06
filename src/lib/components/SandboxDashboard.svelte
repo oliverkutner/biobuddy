@@ -9,6 +9,13 @@
 	import PhoneModal from '#lib/components/PhoneModal.svelte';
 	import PixelIcon from '#lib/components/PixelIcon.svelte';
 	import PixelItemArt from '#lib/components/PixelItemArt.svelte';
+	import {
+		HAIR_COLOR_OPTIONS,
+		HAIR_STYLE_OPTIONS,
+		PANTS_OPTIONS,
+		SHOE_OPTIONS,
+		TOP_OPTIONS
+	} from '#lib/avatar/wardrobe.js';
 	import PixelOptionThumb from '#lib/components/PixelOptionThumb.svelte';
 	import SenderAvatar from '#lib/components/SenderAvatar.svelte';
 	import SimsStage3D from '#lib/components/SimsStage3D.svelte';
@@ -42,7 +49,14 @@
 		updateLocalAvatarStyle
 	} from '#lib/local-store.js';
 	import { retroSfx } from '#lib/retro-sfx.js';
-	import type { Expression, HairColor, HairStyle, Outfit } from '#lib/schemas/onboarding.js';
+	import type {
+		Expression,
+		HairColor,
+		HairStyle,
+		Outfit,
+		Pants,
+		Shoes
+	} from '#lib/schemas/onboarding.js';
 	import {
 		getUpcomingBills,
 		MAX_GIGS_PER_DAY,
@@ -993,6 +1007,8 @@
 			hairStyle: HairStyle;
 			hairColor: HairColor;
 			outfit: Outfit;
+			pants: Pants;
+			shoes: Shoes;
 			expression: Expression;
 		}>
 	) {
@@ -1003,26 +1019,6 @@
 
 	const hasCat = $derived((game.roomUpgrades ?? []).includes('upg-room-cat'));
 
-	const HAIR_OPTIONS: { id: HairStyle; label: string }[] = [
-		{ id: 'messy', label: 'Messy' },
-		{ id: 'bob', label: 'Bob' },
-		{ id: 'bun', label: 'Bun' },
-		{ id: 'curly', label: 'Curly' },
-		{ id: 'buzz', label: 'Buzz' }
-	];
-	const HAIR_COLOR_OPTIONS: { id: HairColor; hex: string; label: string }[] = [
-		{ id: 'espresso', hex: '#231e1d', label: 'Dark' },
-		{ id: 'chestnut', hex: '#5d371e', label: 'Brown' },
-		{ id: 'blonde', hex: '#d6ae55', label: 'Blonde' },
-		{ id: 'copper', hex: '#b44a22', label: 'Copper' },
-		{ id: 'silver', hex: '#9aa8ba', label: 'Silver' }
-	];
-	const OUTFIT_OPTIONS: { id: Outfit; label: string }[] = [
-		{ id: 'hoodie', label: 'Hoodie' },
-		{ id: 'athleisure', label: 'Active' },
-		{ id: 'linen', label: 'Linen' },
-		{ id: 'techvest', label: 'Tech Vest' }
-	];
 	const MOOD_OPTIONS: { id: Expression; label: string }[] = [
 		{ id: 'optimistic', label: 'Ready' },
 		{ id: 'chill', label: 'Chill' },
@@ -1045,6 +1041,8 @@
 			hairColor={game.avatar.hairColor}
 			expression={game.avatar.expression}
 			outfit={game.avatar.outfit}
+			pants={game.avatar.pants}
+			shoes={game.avatar.shoes}
 			vitality={game.vitality}
 			energy={game.energy}
 			stress={game.stress}
@@ -2850,14 +2848,14 @@
 
 <!-- MID-RUN 3D MIRROR / WARDROBE EDITOR MODAL -->
 <Dialog.Root bind:open={mirrorDialogOpen}>
-	<Dialog.Content class="pixel-panel max-w-md">
+	<Dialog.Content class="pixel-panel max-h-[90dvh] max-w-lg overflow-y-auto">
 		<Dialog.Header class="pr-10 text-left">
 			<Dialog.Title class="apple-title flex items-center gap-2 uppercase">
 				<PixelIcon name="user" class="size-4 text-primary" />
 				Mirror &amp; Wardrobe
 			</Dialog.Title>
 			<Dialog.Description>
-				Change your hair, outfit, or expression live without resetting your run.
+				Restyle hair, clothes, shoes or mood any time. Free, and it won't reset your run.
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -2866,7 +2864,7 @@
 			<div class="flex flex-col gap-1.5">
 				<span class="text-[10px] uppercase text-muted-foreground">Hair Style</span>
 				<div class="grid grid-cols-5 gap-1">
-					{#each HAIR_OPTIONS as opt (opt.id)}
+					{#each HAIR_STYLE_OPTIONS as opt (opt.id)}
 						<button
 							type="button"
 							onclick={() => handleAvatarStylePatch({ hairStyle: opt.id })}
@@ -2875,7 +2873,13 @@
 								game.avatar.hairStyle === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
 							)}
 						>
-							<PixelOptionThumb kind="hair" value={opt.id} class="size-7" />
+							<PixelOptionThumb
+								kind="hair"
+								value={opt.id}
+								skinTone={game.avatar.skinTone}
+								hairColor={game.avatar.hairColor}
+								class="size-7"
+							/>
 							{opt.label}
 						</button>
 					{/each}
@@ -2885,37 +2889,81 @@
 			<!-- Hair Color -->
 			<div class="flex flex-col gap-1.5">
 				<span class="text-[10px] uppercase text-muted-foreground">Hair Color</span>
-				<div class="grid grid-cols-5 gap-1">
+				<div class="grid grid-cols-6 gap-1">
 					{#each HAIR_COLOR_OPTIONS as opt (opt.id)}
 						<button
 							type="button"
+							title={opt.label}
+							aria-label={`Hair color ${opt.label}`}
+							aria-pressed={game.avatar.hairColor === opt.id}
 							onclick={() => handleAvatarStylePatch({ hairColor: opt.id })}
 							class={cn(
-								'flex items-center justify-center gap-1 py-1.5 text-[9px] uppercase',
-								game.avatar.hairColor === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
+								'h-8 border-2',
+								game.avatar.hairColor === opt.id ? 'border-primary ring-2 ring-primary' : 'border-border'
+							)}
+							style={`background:${opt.hex};`}
+						></button>
+					{/each}
+				</div>
+			</div>
+
+			<!-- Top -->
+			<div class="flex flex-col gap-1.5">
+				<span class="text-[10px] uppercase text-muted-foreground">Top</span>
+				<div class="grid grid-cols-5 gap-1">
+					{#each TOP_OPTIONS as opt (opt.id)}
+						<button
+							type="button"
+							aria-pressed={game.avatar.outfit === opt.id}
+							onclick={() => handleAvatarStylePatch({ outfit: opt.id })}
+							class={cn(
+								'flex flex-col items-center gap-1 py-1.5 text-[9px] leading-tight uppercase',
+								game.avatar.outfit === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
 							)}
 						>
-							<span class="size-3 border border-border" style={`background:${opt.hex};`}></span>
+							<PixelOptionThumb kind="top" value={opt.id} skinTone={game.avatar.skinTone} class="size-7" />
 							{opt.label}
 						</button>
 					{/each}
 				</div>
 			</div>
 
-			<!-- Outfit -->
+			<!-- Bottoms -->
 			<div class="flex flex-col gap-1.5">
-				<span class="text-[10px] uppercase text-muted-foreground">Outfit</span>
+				<span class="text-[10px] uppercase text-muted-foreground">Bottoms</span>
 				<div class="grid grid-cols-4 gap-1">
-					{#each OUTFIT_OPTIONS as opt (opt.id)}
+					{#each PANTS_OPTIONS as opt (opt.id)}
 						<button
 							type="button"
-							onclick={() => handleAvatarStylePatch({ outfit: opt.id })}
+							aria-pressed={game.avatar.pants === opt.id}
+							onclick={() => handleAvatarStylePatch({ pants: opt.id })}
 							class={cn(
-								'flex flex-col items-center gap-1 py-1.5 text-[9px] uppercase',
-								game.avatar.outfit === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
+								'flex flex-col items-center gap-1 py-1.5 text-[9px] leading-tight uppercase',
+								game.avatar.pants === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
 							)}
 						>
-							<PixelOptionThumb kind="outfit" value={opt.id} class="size-7" />
+							<PixelOptionThumb kind="pants" value={opt.id} skinTone={game.avatar.skinTone} class="size-7" />
+							{opt.label}
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<!-- Shoes -->
+			<div class="flex flex-col gap-1.5">
+				<span class="text-[10px] uppercase text-muted-foreground">Shoes</span>
+				<div class="grid grid-cols-6 gap-1">
+					{#each SHOE_OPTIONS as opt (opt.id)}
+						<button
+							type="button"
+							aria-pressed={game.avatar.shoes === opt.id}
+							onclick={() => handleAvatarStylePatch({ shoes: opt.id })}
+							class={cn(
+								'flex flex-col items-center gap-1 py-1.5 text-[9px] leading-tight uppercase',
+								game.avatar.shoes === opt.id ? 'pixel-btn-blue' : 'pixel-btn'
+							)}
+						>
+							<PixelOptionThumb kind="shoes" value={opt.id} skinTone={game.avatar.skinTone} class="size-7" />
 							{opt.label}
 						</button>
 					{/each}

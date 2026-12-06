@@ -6,7 +6,9 @@ import {
 	type Expression,
 	type HairColor,
 	type HairStyle,
-	type Outfit
+	type Outfit,
+	type Pants,
+	type Shoes
 } from '#lib/schemas/onboarding.js';
 import { applyHoursSpent, performWorkGig } from '#lib/sim/bills.js';
 import { BUDGET_PRESETS } from '#lib/sim/deck.js';
@@ -569,6 +571,8 @@ export function updateLocalAvatarStyle(
 		hairStyle: HairStyle;
 		hairColor: HairColor;
 		outfit: Outfit;
+		pants: Pants;
+		shoes: Shoes;
 		expression: Expression;
 	}>
 ): StoredRunData {
