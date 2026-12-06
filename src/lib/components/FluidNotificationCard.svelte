@@ -192,8 +192,8 @@
 					<span class="truncate text-xs text-foreground">{card.handle}</span>
 					<span class="shrink-0 text-[10px] text-muted-foreground">{card.timestampLabel}</span>
 				</div>
-				<h3 class="line-clamp-2 text-xs leading-snug text-foreground">{card.title}</h3>
-				<p class="apple-caption line-clamp-2 leading-snug text-muted-foreground">{card.body}</p>
+				<h3 class="line-clamp-1 text-xs leading-snug text-foreground">{card.title}</h3>
+				<p class="apple-caption line-clamp-1 leading-snug text-muted-foreground">{card.body}</p>
 				{#if card.targetedReason}
 					<p class="text-[10px] leading-snug text-system-red">
 						<span class="uppercase">Why you see this:</span>
