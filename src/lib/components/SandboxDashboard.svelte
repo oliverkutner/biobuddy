@@ -141,6 +141,7 @@
 	let shortcutsOpen = $state(false);
 	let roomBarOpen = $state(false);
 	let mobileMenuOpen = $state(false);
+	let mobileHudExpanded = $state(false);
 	let day1GuideDismissed = $state(false);
 	let toastExpanded = $state(false);
 	let toastCursor = $state(0);
@@ -1328,27 +1329,27 @@
 		/>
 	</div>
 
-	<!-- UNIFIED MOBILE PORTRAIT TOP BAR (<640px): SOLID-BACKED, WCAG HIGH-CONTRAST, ZERO WINDOW CLASH -->
+	<!-- ULTRA-SLIM MOBILE TOP BAR (<640px): ~66px TOTAL HEIGHT, HIGH-CONTRAST, EXPANDABLE ON DEMAND -->
 	<header
-		class="absolute inset-x-0 top-0 z-20 flex flex-col gap-2 border-b-2 border-border bg-card/95 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur-sm sm:hidden"
+		class="absolute inset-x-0 top-0 z-20 flex flex-col gap-1.5 border-b border-border/80 bg-card/85 px-3 pt-[max(0.375rem,env(safe-area-inset-top))] pb-1.5 backdrop-blur-md sm:hidden"
 	>
-		<!-- Row 1: Accessible Time/Speed Tap Target (Left) + Cash & Next Bill Tap Target (Right) -->
-		<div class="flex items-center justify-between gap-2">
+		<!-- Row 1 (Single Compact 32px Line): Time/Speed (Left) · Cash & Goal Drawer Toggle (Right) -->
+		<div class="flex min-h-8 items-center justify-between gap-2">
 			<button
 				type="button"
 				onclick={cycleSimSpeed}
 				aria-label={`Time ${currentClock}, Day ${game.day}, speed ${simSpeed === 0 ? 'paused' : `${simSpeed}x`}. Tap to change speed.`}
-				class="flex min-h-10 items-center gap-2 text-left"
+				class="flex min-h-8 items-center gap-1.5 text-left"
 			>
 				<PixelIcon
 					name={isNightClock ? 'moon' : 'sun'}
-					class={cn('size-4 shrink-0', isNightClock ? 'text-primary' : 'text-foreground')}
+					class={cn('size-3.5 shrink-0', isNightClock ? 'text-primary' : 'text-foreground')}
 				/>
-				<span class="metric-num text-lg leading-none text-foreground">{currentClock}</span>
-				<span class="metric-num text-xs uppercase text-muted-foreground">Day {game.day}</span>
+				<span class="metric-num text-sm leading-none text-foreground">{currentClock}</span>
+				<span class="metric-num text-[11px] uppercase text-muted-foreground">D{game.day}</span>
 				<span
 					class={cn(
-						'metric-num flex items-center gap-1 border border-border px-1.5 py-0.5 text-[10px] uppercase',
+						'metric-num flex items-center gap-0.5 border border-border/80 px-1 py-0.5 text-[9px] leading-none uppercase',
 						simSpeed === 0
 							? 'bg-system-red text-white'
 							: simSpeed === 2
@@ -1361,49 +1362,57 @@
 				</span>
 			</button>
 
-			<button
-				type="button"
-				onclick={() => openPhone('work')}
-				aria-label={`Cash ${formatCurrency(cashSpring.current)}. ${nextBillPreview.label} -$${nextBillPreview.amount} in ${nextBillPreview.days} days. Tap to earn.`}
-				class="flex min-h-10 flex-col items-end justify-center gap-0.5 text-right"
-			>
-				<div class="flex items-center gap-1.5">
-					<PixelIcon name="coins" class="size-4 shrink-0 text-primary" />
-					<span class="metric-num text-base leading-none text-foreground">
+			<div class="flex items-center gap-2">
+				<button
+					type="button"
+					onclick={() => openPhone('work')}
+					aria-label={`Cash ${formatCurrency(cashSpring.current)}. Tap to open Work and Bills.`}
+					class="flex min-h-8 items-center gap-1 text-right"
+				>
+					<PixelIcon name="coins" class="size-3.5 shrink-0 text-primary" />
+					<span class="metric-num text-sm leading-none text-foreground">
 						{formatCurrency(cashSpring.current)}
 					</span>
-				</div>
-				<div class="metric-num flex items-center gap-1.5 text-[10px] leading-none">
 					{#if nextBillPreview.days === 1}
-						<span class="bg-system-red px-1.5 py-0.5 uppercase text-white">
-							Bill -${nextBillPreview.amount} · 1d
-						</span>
-					{:else}
-						<span class="text-muted-foreground">
-							Bill <span class="text-system-red">-${nextBillPreview.amount}</span> in {nextBillPreview.days}d
+						<span class="metric-num bg-system-red px-1 py-0.5 text-[9px] leading-none uppercase text-white">
+							-${nextBillPreview.amount}
 						</span>
 					{/if}
-					{#if game.debt > 0}
-						<span class="text-system-red">· Debt -${Math.ceil(game.debt)}</span>
-					{/if}
-				</div>
-			</button>
+				</button>
+
+				<button
+					type="button"
+					aria-expanded={mobileHudExpanded}
+					aria-label="Toggle story goals, bill countdown, and weather details"
+					onclick={() => (mobileHudExpanded = !mobileHudExpanded)}
+					class={cn(
+						'metric-num flex min-h-7 items-center gap-1 border border-border/80 px-1.5 py-0.5 text-[10px] leading-none',
+						mobileHudExpanded ? 'bg-primary text-white' : 'bg-secondary/80 text-foreground'
+					)}
+				>
+					<PixelIcon
+						name="trophy"
+						class={cn('size-3 shrink-0', mobileHudExpanded ? 'text-white' : 'text-primary')}
+					/>
+					{storyProgress.completedCount}/{storyProgress.totalCount}
+				</button>
+			</div>
 		</div>
 
-		<!-- Row 2: 4 Clean High-Contrast Horizontal Stat Meters (Replaces Tall Floating Rings) -->
+		<!-- Row 2 (Ultra-Compact 22px Strip): 4 Clean High-Contrast Horizontal Stat Meters -->
 		<button
 			type="button"
 			onclick={() => openPhone('stats')}
 			aria-label={`Health ${vitalitySpring.current.toFixed(0)}, Energy ${energySpring.current.toFixed(0)}, Stress ${stressSpring.current.toFixed(0)}, Routine ${game.routineMinutes} of ${game.frictionTolerance} minutes. Tap for full stats.`}
-			class="grid min-h-10 grid-cols-4 gap-2 text-left"
+			class="grid grid-cols-4 gap-2 text-left"
 		>
 			<!-- Health -->
-			<div class="flex flex-col justify-center gap-1">
+			<div class="flex flex-col gap-0.5">
 				<div class="flex items-center justify-between gap-1">
 					<PixelIcon
 						name="heart-solid"
 						class={cn(
-							'size-3.5 shrink-0',
+							'size-3 shrink-0',
 							game.vitality < 30
 								? 'text-system-red'
 								: game.vitality < 50
@@ -1411,11 +1420,11 @@
 									: 'text-system-green'
 						)}
 					/>
-					<span class="metric-num text-xs leading-none text-foreground">
+					<span class="metric-num text-[11px] leading-none text-foreground">
 						{vitalitySpring.current.toFixed(0)}
 					</span>
 				</div>
-				<div class="h-1.5 w-full bg-secondary">
+				<div class="h-1 w-full bg-secondary">
 					<div
 						class={cn(
 							'h-full transition-all duration-200',
@@ -1431,12 +1440,12 @@
 			</div>
 
 			<!-- Energy -->
-			<div class="flex flex-col justify-center gap-1">
+			<div class="flex flex-col gap-0.5">
 				<div class="flex items-center justify-between gap-1">
 					<PixelIcon
 						name="zap-solid"
 						class={cn(
-							'size-3.5 shrink-0',
+							'size-3 shrink-0',
 							game.energy < 25
 								? 'text-system-red'
 								: game.energy < 45
@@ -1444,11 +1453,11 @@
 									: 'text-primary'
 						)}
 					/>
-					<span class="metric-num text-xs leading-none text-foreground">
+					<span class="metric-num text-[11px] leading-none text-foreground">
 						{energySpring.current.toFixed(0)}
 					</span>
 				</div>
-				<div class="h-1.5 w-full bg-secondary">
+				<div class="h-1 w-full bg-secondary">
 					<div
 						class={cn(
 							'h-full transition-all duration-200',
@@ -1464,12 +1473,12 @@
 			</div>
 
 			<!-- Stress -->
-			<div class="flex flex-col justify-center gap-1">
+			<div class="flex flex-col gap-0.5">
 				<div class="flex items-center justify-between gap-1">
 					<PixelIcon
 						name="fire-solid"
 						class={cn(
-							'size-3.5 shrink-0',
+							'size-3 shrink-0',
 							game.stress >= 65
 								? 'text-system-red'
 								: game.stress >= 35
@@ -1477,11 +1486,11 @@
 									: 'text-system-green'
 						)}
 					/>
-					<span class="metric-num text-xs leading-none text-foreground">
+					<span class="metric-num text-[11px] leading-none text-foreground">
 						{stressSpring.current.toFixed(0)}
 					</span>
 				</div>
-				<div class="h-1.5 w-full bg-secondary">
+				<div class="h-1 w-full bg-secondary">
 					<div
 						class={cn(
 							'h-full transition-all duration-200',
@@ -1496,13 +1505,13 @@
 				</div>
 			</div>
 
-			<!-- Routine Load -->
-			<div class="flex flex-col justify-center gap-1">
+			<!-- Routine -->
+			<div class="flex flex-col gap-0.5">
 				<div class="flex items-center justify-between gap-1">
 					<PixelIcon
 						name="clock-solid"
 						class={cn(
-							'size-3.5 shrink-0',
+							'size-3 shrink-0',
 							isOverloaded
 								? 'text-system-red'
 								: game.routineMinutes > game.frictionTolerance * 0.75
@@ -1510,11 +1519,11 @@
 									: 'text-primary'
 						)}
 					/>
-					<span class="metric-num truncate text-[11px] leading-none text-foreground">
+					<span class="metric-num truncate text-[10px] leading-none text-foreground">
 						{game.routineMinutes}/{game.frictionTolerance}m
 					</span>
 				</div>
-				<div class="h-1.5 w-full bg-secondary">
+				<div class="h-1 w-full bg-secondary">
 					<div
 						class={cn(
 							'h-full transition-all duration-200',
@@ -1530,28 +1539,51 @@
 			</div>
 		</button>
 
-		<!-- Row 3: Slim Story & Active Bonus Context Strip -->
-		<div class="flex items-center justify-between gap-2 border-t border-border/35 pt-1.5 text-[11px]">
-			<button
-				type="button"
-				onclick={() => (storyIntroOpen = true)}
-				class="metric-num flex items-center gap-1.5 text-foreground"
-			>
-				<PixelIcon name="trophy" class="size-3.5 shrink-0 text-primary" />
-				<span>Act {storyProgress.act.num}</span>
-				<span class="text-muted-foreground">·</span>
-				<span>{storyProgress.completedCount}/{storyProgress.totalCount} Goals</span>
-			</button>
-			<div class="flex min-w-0 items-center gap-1 text-muted-foreground">
-				<PixelIcon
-					name={currentWeather === 'rainy' || currentWeather === 'cloudy' ? 'cloud' : 'sun'}
-					class="size-3.5 shrink-0 text-primary"
-				/>
-				<span class="truncate">
-					{timeWindow.short} ({timeWindow.hint})
-				</span>
+		<!-- Optional On-Demand Details Strip (Collapsed by Default = Maximum 3D Room Space!) -->
+		{#if mobileHudExpanded}
+			<div class="flex flex-col gap-1.5 border-t border-border/50 pt-1.5 text-[11px]">
+				<div class="flex items-center justify-between gap-2">
+					<button
+						type="button"
+						onclick={() => {
+							mobileHudExpanded = false;
+							storyIntroOpen = true;
+						}}
+						class="metric-num flex items-center gap-1.5 text-foreground"
+					>
+						<PixelIcon name="trophy" class="size-3.5 text-primary" />
+						<span>Act {storyProgress.act.num} · {storyProgress.completedCount}/{storyProgress.totalCount} Goals</span>
+						<span class="text-muted-foreground">· Bio {(game.bioAge ?? 30).toFixed(1)}y</span>
+					</button>
+					<span class="text-primary">
+						{game.projectShipped ? 'Shipped ★' : `${projectPct}%`}
+					</span>
+				</div>
+				<div class="flex items-center justify-between gap-2 text-muted-foreground">
+					<span>
+						{nextBillPreview.label}: <span class="text-system-red">-${nextBillPreview.amount}</span> in {nextBillPreview.days}d
+					</span>
+					<span class="truncate">
+						{timeWindow.short} ({timeWindow.hint})
+					</span>
+				</div>
+				{#if game.debt > 0}
+					<div class="flex items-center justify-between gap-2">
+						<span class="metric-num text-system-red">
+							Debt: -{formatCurrency(debtSpring.current)}
+						</span>
+						<button
+							type="button"
+							disabled={busyAction !== null || game.cash < 10}
+							onclick={() => handlePayDebt(Math.min(game.cash, game.debt))}
+							class="pixel-btn-klarna px-2 py-0.5 text-[10px] font-bold uppercase disabled:opacity-45"
+						>
+							Clear Debt
+						</button>
+					</div>
+				{/if}
 			</div>
-		</div>
+		{/if}
 
 		{#if errorText}
 			<div class="pixel-btn-red px-2 py-1 text-[11px]">
@@ -1975,7 +2007,7 @@
 	</aside>
 
 	<!-- CENTER OVERLAY: EPHEMERAL PIXEL THOUGHT CLOUD (DISAPPEARS WITH TIME) & DELTA POPUPS -->
-	<main class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-between pt-34 pb-28 sm:pt-14 sm:pb-6">
+	<main class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-between pt-20 pb-28 sm:pt-14 sm:pb-6">
 		<!-- Flat Organic Pixel Thought Cloud (Distinct from Interactive Buttons!) -->
 		<div class="flex min-h-14 flex-col items-center gap-1.5 px-3">
 			{#if reactionThought}
