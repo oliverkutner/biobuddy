@@ -529,7 +529,7 @@
 				{:else if activeTab === 'shop'}
 					<!-- Shop Category Sub-Tabs -->
 					<div
-						class="mr-2 mb-2.5 grid grid-cols-3 gap-1 rounded-[13px] border border-border/25 bg-secondary/70 p-1"
+						class="mr-2 mb-3 grid grid-cols-3 gap-1 rounded-[13px] border border-border/25 bg-secondary/70 p-1"
 					>
 						{#each [{ id: 'delivery' as const, label: 'Deliveries' }, { id: 'gear' as const, label: '3D Gear' }, { id: 'upgrade' as const, label: 'Upgrades' }] as tab (tab.id)}
 							<button
@@ -548,12 +548,12 @@
 					</div>
 
 					<ScrollArea class="min-h-0 flex-1 pr-2">
-						<div class="flex flex-col gap-2 pb-4">
+						<div class="flex flex-col gap-3 pb-4">
 							{#each shopItemsForTab as item (item.id)}
 								{@const total = item.price + (item.deliveryFee ?? 0)}
 								{@const owned = isShopItemOwned(item.id, item.visualTag)}
 								{@const canAfford = game.cash >= total}
-								<div class="pixel-inset flex flex-col gap-1 p-2">
+								<div class="pixel-inset flex flex-col gap-2.5 p-3">
 									<div class="flex items-start gap-2.5">
 										<PixelItemArt id={item.id} visualTag={item.visualTag} title={item.name} />
 										<div class="min-w-0 flex-1">
@@ -564,7 +564,7 @@
 											>
 												{item.tagline}
 											</p>
-											<div class="metric-num mt-0.5 text-[11px]">
+											<div class="metric-num mt-1 text-[11px]">
 												{#each effectParts(item.effectLabel).filter((p) => !/^3D (Gear|Prop)$/.test(p.text.trim())) as part, i (i)}
 													{#if i > 0}<span class="text-muted-foreground"> · </span>{/if}<span
 														class={part.tone === 'good'
@@ -583,7 +583,7 @@
 										</div>
 									</div>
 
-									<div class="-mt-1 flex items-center justify-end gap-1.5">
+									<div class="flex items-center justify-end gap-2">
 										{#if owned}
 											<span class="pixel-panel px-2.5 py-1 text-[10px] text-system-green uppercase">
 												Owned
@@ -708,7 +708,7 @@
 
 					<!-- Stocks / Crypto Filter Tabs -->
 					<div
-						class="mr-2 mb-2.5 grid grid-cols-3 gap-1 rounded-[13px] border border-border/25 bg-secondary/70 p-1"
+						class="mr-2 mb-3 grid grid-cols-3 gap-1 rounded-[13px] border border-border/25 bg-secondary/70 p-1"
 					>
 						{#each [{ id: 'all' as const, label: 'All' }, { id: 'stock' as const, label: 'Stocks' }, { id: 'crypto' as const, label: 'Crypto' }] as tab (tab.id)}
 							<button
