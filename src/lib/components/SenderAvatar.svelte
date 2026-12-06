@@ -368,27 +368,30 @@
 			</g>
 		</svg>
 	{:else}
-		<!-- Branded System / App Round Pixel Avatar -->
-		<div
-			class={cn(
-				'flex size-full items-center justify-center rounded-full border-2 border-border',
-				platformDotColor(platform)
-			)}
-		>
-			<PixelIcon name={platformIcon(platform)} class="size-4" />
+		<!-- Branded System / App Avatar: same stepped pixel circle as person portraits -->
+		<div class="pixel-circle relative size-full bg-border">
+			<div
+				class={cn(
+					'pixel-circle-fill absolute inset-0 flex items-center justify-center',
+					platformDotColor(platform)
+				)}
+			>
+				<PixelIcon name={platformIcon(platform)} class="size-4" />
+			</div>
 		</div>
 	{/if}
 
 	<!-- Tiny Platform Corner Badge on Person Avatars -->
 	{#if face}
-		<div
-			class={cn(
-				'absolute -right-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full border border-border',
-				platformDotColor(platform)
-			)}
-			aria-hidden="true"
-		>
-			<PixelIcon name={platformIcon(platform)} class="size-2.5" />
+		<div class="pixel-circle absolute -right-0.5 -bottom-0.5 size-4 bg-border" aria-hidden="true">
+			<div
+				class={cn(
+					'pixel-circle-fill absolute inset-0 flex items-center justify-center',
+					platformDotColor(platform)
+				)}
+			>
+				<PixelIcon name={platformIcon(platform)} class="size-2.5" />
+			</div>
 		</div>
 	{/if}
 </div>
