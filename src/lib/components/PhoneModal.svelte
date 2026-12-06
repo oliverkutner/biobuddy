@@ -549,12 +549,17 @@
 								{@const total = item.price + (item.deliveryFee ?? 0)}
 								{@const owned = isShopItemOwned(item.id, item.visualTag)}
 								{@const canAfford = game.cash >= total}
-								<div class="pixel-inset flex flex-col gap-2 p-2.5">
+								<div class="pixel-inset flex flex-col gap-1 p-2">
 									<div class="flex items-start gap-2.5">
 										<PixelItemArt id={item.id} visualTag={item.visualTag} title={item.name} />
 										<div class="min-w-0 flex-1">
 											<div class="text-xs text-foreground uppercase">{item.name}</div>
-											<p class="apple-caption text-muted-foreground">{item.tagline}</p>
+											<p
+												class="apple-caption line-clamp-1 text-muted-foreground"
+												title={item.tagline}
+											>
+												{item.tagline}
+											</p>
 											<div class="metric-num mt-0.5 text-[11px]">
 												{#each effectParts(item.effectLabel) as part, i (i)}
 													{#if i > 0}<span class="text-muted-foreground"> · </span>{/if}<span
@@ -574,7 +579,7 @@
 										</div>
 									</div>
 
-									<div class="flex items-center justify-end gap-1.5 border-t border-border/20 pt-2">
+									<div class="-mt-1 flex items-center justify-end gap-1.5">
 										{#if owned}
 											<span class="pixel-panel px-2.5 py-1 text-[10px] text-system-green uppercase">
 												Owned
@@ -586,7 +591,7 @@
 													title="Split into 4 installments via PayLater365 (high interest if unpaid)"
 													disabled={busyAction !== null}
 													onclick={() => onShopBuy(item.id, true)}
-													class="pixel-btn-paylater metric-num min-h-9 px-2 py-1 text-[10px] uppercase disabled:opacity-40"
+													class="pixel-btn-paylater metric-num min-h-8 px-2 py-0.5 text-[10px] uppercase disabled:opacity-40"
 												>
 													<span class="font-bold">Pay in 4</span> · ${(total * 0.25).toFixed(0)}
 												</button>
@@ -595,7 +600,7 @@
 												type="button"
 												disabled={busyAction !== null || !canAfford}
 												onclick={() => onShopBuy(item.id, false)}
-												class="pixel-btn-blue metric-num min-h-9 px-3 py-1 text-xs uppercase disabled:opacity-40"
+												class="pixel-btn-blue metric-num min-h-8 px-3 py-0.5 text-xs uppercase disabled:opacity-40"
 											>
 												Buy ${total}
 											</button>
