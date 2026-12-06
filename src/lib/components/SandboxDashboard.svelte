@@ -1367,7 +1367,7 @@
 		{/if}
 
 		{#if errorText}
-			<div class="pixel-btn-red px-2 py-1 text-[11px]">
+			<div role="alert" class="pixel-btn-red px-2 py-1 text-[11px]">
 				{errorText}
 			</div>
 		{/if}
@@ -1685,7 +1685,7 @@
 		{/if}
 
 		{#if errorText}
-			<div class="pixel-btn-red px-2 py-1 text-[11px]">
+			<div role="alert" class="pixel-btn-red px-2 py-1 text-[11px]">
 				{errorText}
 			</div>
 		{/if}
@@ -1846,8 +1846,10 @@
 	<main class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-between pt-20 pb-28 sm:pt-14 sm:pb-6">
 		<!-- Flat Organic Pixel Thought Cloud (Distinct from Interactive Buttons!) -->
 		<div class="flex min-h-14 flex-col items-center gap-1.5 px-3">
+			<!-- Screen-reader announcement of the avatar's thoughts (visual cloud below is decorative) -->
+			<p class="sr-only" role="status" aria-live="polite">{reactionThought ?? ''}</p>
 			{#if reactionThought}
-				<div class="animate-in fade-in-0 zoom-in-95 flex flex-col items-center duration-150">
+				<div class="animate-in fade-in-0 zoom-in-95 flex flex-col items-center duration-150" aria-hidden="true">
 					<div
 						class="pixel-thought pointer-events-none relative max-w-[285px] px-3.5 py-2 text-center text-[11px] leading-relaxed italic sm:max-w-[340px] sm:text-xs"
 					>

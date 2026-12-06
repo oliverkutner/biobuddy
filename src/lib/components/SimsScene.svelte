@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import { T, useTask, useThrelte } from '@threlte/core';
 	import { interactivity, OrbitControls, type IntersectionEvent } from '@threlte/extras';
 	import * as THREE from 'three';
@@ -547,9 +548,11 @@
 			rainClock = qTime;
 		}
 
+		// prefers-reduced-motion: no idle breathing/sway, no hops or bounces, walks snap to target
+		const calm = prefersReducedMotion.current;
 		const breatheSpeed = isStressed ? 3.2 : isFatigued ? 1.4 : 2.0;
-		breatheY = Math.sin(qTime * breatheSpeed) * 0.015;
-		swayZ = Math.sin(qTime * 0.95) * (isFatigued ? 0.014 : 0.025);
+		breatheY = calm ? 0 : Math.sin(qTime * breatheSpeed) * 0.015;
+		swayZ = calm ? 0 : Math.sin(qTime * 0.95) * (isFatigued ? 0.014 : 0.025);
 
 		// Walk toward clicked room object, pause, then stroll back to center
 		if (interactiveRoom) {
@@ -557,7 +560,12 @@
 			const dz = walkTargetZ - charZ;
 			const dist = Math.hypot(dx, dz);
 
-			if (dist > 0.03) {
+			if (calm && dist > 0.03) {
+				charX = walkTargetX;
+				charZ = walkTargetZ;
+				charYaw = walkTargetYaw;
+				walkSwing = 0;
+			} else if (dist > 0.03) {
 				const step = Math.min(dist, dt * 1.9);
 				charX += (dx / dist) * step;
 				charZ += (dz / dist) * step;
@@ -589,7 +597,7 @@
 		if (reactTimer > 0) {
 			reactTimer = Math.max(0, reactTimer - dt);
 			const p = 1 - reactTimer / 0.36;
-			reactHopY = Math.sin(p * Math.PI) * 0.12;
+			reactHopY = calm ? 0 : Math.sin(p * Math.PI) * 0.12;
 		} else {
 			reactHopY = 0;
 		}
@@ -628,7 +636,7 @@
 
 		// Autonomous wandering 3D pixel cat (“Mochi”) when adopted
 		if (upgradeSet.has('upg-room-cat')) {
-			catTailWag = Math.sin(qTime * 6.5) * 0.4;
+			catTailWag = calm ? 0 : Math.sin(qTime * 6.5) * 0.4;
 			const cdx = catTargetX - catX;
 			const cdz = catTargetZ - catZ;
 			const cdist = Math.hypot(cdx, cdz);
@@ -637,7 +645,7 @@
 				catX += (cdx / cdist) * cstep;
 				catZ += (cdz / cdist) * cstep;
 				catYaw = lerpAngle(catYaw, Math.atan2(cdx, cdz), Math.min(1, dt * 8));
-				catBounceY = Math.abs(Math.sin(qTime * 12)) * 0.025;
+				catBounceY = calm ? 0 : Math.abs(Math.sin(qTime * 12)) * 0.025;
 			} else {
 				catBounceY = 0;
 				catPauseTimer -= dt;
@@ -743,7 +751,7 @@
 		target={controlsTarget}
 		enablePan={false}
 		enableZoom={false}
-		enableDamping
+		enableDamping={!prefersReducedMotion.current}
 		dampingFactor={0.09}
 		minAzimuthAngle={-Math.PI * 0.24}
 		maxAzimuthAngle={Math.PI * 0.24}
