@@ -2261,6 +2261,7 @@
 <!-- NOTIFICATION / AD DETAIL MODAL (Read More View with Prev/Next/Scroll/Swipe & Full Pixel Product Art) -->
 <Dialog.Root bind:open={inspectDialogOpen}>
 	<Dialog.Content
+		showCloseButton={false}
 		class="pixel-panel max-w-md"
 		onwheel={handleInspectWheel}
 		ontouchstart={handleInspectTouchStart}
@@ -2271,33 +2272,47 @@
 				inspectedToast.upfrontCost <= 0 || game.cash >= inspectedToast.upfrontCost}
 			{@const showBsXray = (game.bsImmunity ?? 0) >= 40 && inspectedToast.category === 'grift'}
 
-			<!-- Prev / Next Alert Navigation Bar (Flip Without Closing!) -->
-			{#if orderedToasts.length > 1}
-				<div class="flex items-center justify-between gap-2 border-b border-border/25 pr-7 pb-2">
-					<button
-						type="button"
-						onclick={() => stepInspectedToast(-1)}
-						class="pixel-btn flex min-h-7 items-center gap-1 px-2 py-0.5 text-[10px] uppercase"
-					>
-						<PixelIcon name="chevron-left" class="size-3" />
-						Prev
-					</button>
+			<!-- Top Navigation & Close Row (Cleanly Aligned, Zero Overlap) -->
+			<div class="flex items-center justify-between gap-2 border-b border-border/25 pb-2.5">
+				{#if orderedToasts.length > 1}
+					<div class="flex items-center gap-1.5">
+						<button
+							type="button"
+							onclick={() => stepInspectedToast(-1)}
+							class="pixel-btn flex h-8 items-center gap-1 px-2 text-[10px] uppercase"
+						>
+							<PixelIcon name="chevron-left" class="size-3" />
+							Prev
+						</button>
+						<button
+							type="button"
+							onclick={() => stepInspectedToast(1)}
+							class="pixel-btn flex h-8 items-center gap-1 px-2 text-[10px] uppercase"
+						>
+							Next
+							<PixelIcon name="chevron-right" class="size-3" />
+						</button>
+					</div>
 					<span class="metric-num text-[10px] uppercase text-muted-foreground">
-						Alert {safeInspectIdx + 1} / {orderedToasts.length} · Scroll or ← →
+						Alert {safeInspectIdx + 1} / {orderedToasts.length}
 					</span>
-					<button
-						type="button"
-						onclick={() => stepInspectedToast(1)}
-						class="pixel-btn flex min-h-7 items-center gap-1 px-2 py-0.5 text-[10px] uppercase"
-					>
-						Next
-						<PixelIcon name="chevron-right" class="size-3" />
-					</button>
-				</div>
-			{/if}
+				{:else}
+					<span class="metric-num text-[10px] uppercase text-muted-foreground">
+						Alert 1 / 1
+					</span>
+				{/if}
+				<button
+					type="button"
+					aria-label="Close message"
+					onclick={() => (inspectDialogOpen = false)}
+					class="pixel-btn flex size-8 shrink-0 items-center justify-center"
+				>
+					<PixelIcon name="close" class="size-3.5" />
+				</button>
+			</div>
 
 			<Dialog.Header class="text-left">
-				<div class="flex items-center gap-2.5 pr-6">
+				<div class="flex items-center gap-2.5">
 					<SenderAvatar platform={inspectedToast.platform} handle={inspectedToast.handle} />
 					<div class="min-w-0">
 						<div class="truncate text-xs text-foreground">{inspectedToast.handle}</div>

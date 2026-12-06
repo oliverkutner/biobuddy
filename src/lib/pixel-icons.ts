@@ -1,122 +1,89 @@
-import archiveSvg from 'pixelarticons/svg/archive.svg?raw';
-import batteryFullSvg from 'pixelarticons/svg/battery-full.svg?raw';
-import bedSvg from 'pixelarticons/svg/bed.svg?raw';
-import boxSvg from 'pixelarticons/svg/box.svg?raw';
-import cameraSvg from 'pixelarticons/svg/camera.svg?raw';
-import cardSvg from 'pixelarticons/svg/card.svg?raw';
 import cellularSignalSvg from 'pixelarticons/svg/cellular-signal-3.svg?raw';
-import chartLineSvg from 'pixelarticons/svg/chart-line.svg?raw';
 import checkSvg from 'pixelarticons/svg/check.svg?raw';
 import chevronLeftSvg from 'pixelarticons/svg/chevron-left.svg?raw';
 import chevronRightSvg from 'pixelarticons/svg/chevron-right.svg?raw';
-import clockSvg from 'pixelarticons/svg/clock.svg?raw';
 import closeSvg from 'pixelarticons/svg/close.svg?raw';
-import cloudSvg from 'pixelarticons/svg/cloud.svg?raw';
-import coffeeSvg from 'pixelarticons/svg/coffee.svg?raw';
-import coinsSvg from 'pixelarticons/svg/coins.svg?raw';
-import copySvg from 'pixelarticons/svg/copy.svg?raw';
-import creditCardSvg from 'pixelarticons/svg/credit-card.svg?raw';
-import downloadSvg from 'pixelarticons/svg/download.svg?raw';
-import fileTextSvg from 'pixelarticons/svg/file-text.svg?raw';
-import fireSvg from 'pixelarticons/svg/fire.svg?raw';
-import heartSvg from 'pixelarticons/svg/heart.svg?raw';
-import homeSvg from 'pixelarticons/svg/home.svg?raw';
-import laptopSvg from 'pixelarticons/svg/laptop-glyph.svg?raw';
-import leafSvg from 'pixelarticons/svg/leaf.svg?raw';
+import laptopSolidSvg from 'pixelarticons/svg/laptop-solid.svg?raw';
 import menuSvg from 'pixelarticons/svg/menu.svg?raw';
-import micSvg from 'pixelarticons/svg/mic.svg?raw';
-import moonSvg from 'pixelarticons/svg/moon.svg?raw';
-import musicSvg from 'pixelarticons/svg/music.svg?raw';
-import notebookSvg from 'pixelarticons/svg/notebook.svg?raw';
-import pauseSvg from 'pixelarticons/svg/pause.svg?raw';
-import playSvg from 'pixelarticons/svg/play.svg?raw';
-import reloadSvg from 'pixelarticons/svg/reload.svg?raw';
-import saveSvg from 'pixelarticons/svg/save.svg?raw';
-import shoppingBagSvg from 'pixelarticons/svg/shopping-bag.svg?raw';
-import shoppingCartSvg from 'pixelarticons/svg/shopping-cart.svg?raw';
+import mugSolidSvg from 'pixelarticons/svg/mug-solid.svg?raw';
+import pauseSolidSvg from 'pixelarticons/svg/pause-solid.svg?raw';
+import refreshSolidSvg from 'pixelarticons/svg/refresh-solid.svg?raw';
 import shuffleSvg from 'pixelarticons/svg/shuffle.svg?raw';
 import slidersSvg from 'pixelarticons/svg/sliders-horizontal.svg?raw';
-import smartphoneSvg from 'pixelarticons/svg/smartphone.svg?raw';
-import sparklesSvg from 'pixelarticons/svg/sparkles.svg?raw';
-import sunSvg from 'pixelarticons/svg/sun.svg?raw';
-import sunglassesSvg from 'pixelarticons/svg/sunglasses.svg?raw';
+import sunSolidSvg from 'pixelarticons/svg/sun-solid.svg?raw';
 import trendingUpSvg from 'pixelarticons/svg/trending-up.svg?raw';
-import trophySvg from 'pixelarticons/svg/trophy.svg?raw';
-import userSvg from 'pixelarticons/svg/user.svg?raw';
-import usersSvg from 'pixelarticons/svg/users.svg?raw';
-import videoSvg from 'pixelarticons/svg/video.svg?raw';
-import volume2Svg from 'pixelarticons/svg/volume-2.svg?raw';
-import volumeXSvg from 'pixelarticons/svg/volume-x.svg?raw';
+import volumeXSolidSvg from 'pixelarticons/svg/volume-x-solid.svg?raw';
 import wifiSvg from 'pixelarticons/svg/wifi.svg?raw';
-import zapSvg from 'pixelarticons/svg/zap.svg?raw';
 
 const RAW_ICONS = {
-	archive: archiveSvg,
-	'battery-full': batteryFullSvg,
-	bed: bedSvg,
-	box: boxSvg,
-	camera: cameraSvg,
-	card: cardSvg,
 	'cellular-signal': cellularSignalSvg,
-	'chart-line': chartLineSvg,
 	check: checkSvg,
 	'chevron-left': chevronLeftSvg,
 	'chevron-right': chevronRightSvg,
-	clock: clockSvg,
 	close: closeSvg,
-	cloud: cloudSvg,
-	coffee: coffeeSvg,
-	coins: coinsSvg,
-	copy: copySvg,
-	'credit-card': creditCardSvg,
-	download: downloadSvg,
-	'file-text': fileTextSvg,
-	fire: fireSvg,
-	heart: heartSvg,
-	home: homeSvg,
-	laptop: laptopSvg,
-	leaf: leafSvg,
+	coffee: mugSolidSvg,
+	laptop: laptopSolidSvg,
 	menu: menuSvg,
-	mic: micSvg,
-	moon: moonSvg,
-	music: musicSvg,
-	notebook: notebookSvg,
-	pause: pauseSvg,
-	play: playSvg,
-	reload: reloadSvg,
-	save: saveSvg,
-	'shopping-bag': shoppingBagSvg,
-	'shopping-cart': shoppingCartSvg,
+	pause: pauseSolidSvg,
+	reload: refreshSolidSvg,
 	shuffle: shuffleSvg,
 	sliders: slidersSvg,
-	smartphone: smartphoneSvg,
-	sparkles: sparklesSvg,
-	sun: sunSvg,
-	sunglasses: sunglassesSvg,
+	sun: sunSolidSvg,
 	'trending-up': trendingUpSvg,
-	trophy: trophySvg,
-	user: userSvg,
-	users: usersSvg,
-	video: videoSvg,
-	'volume-2': volume2Svg,
-	'volume-x': volumeXSvg,
-	wifi: wifiSvg,
-	zap: zapSvg
+	'volume-x': volumeXSolidSvg,
+	wifi: wifiSvg
 } as const;
 
+const HEART_SOLID =
+	'M5 2h4v2H5zm10 0h4v2h-4zM3 4h8v2H3zm10 0h8v2h-8zM1 6h22v6H1zm2 6h18v2H3zm2 2h14v2H5zm2 2h10v2H7zm2 2h6v2H9zm2 2h2v2h-2z';
+const ZAP_SOLID =
+	'M12 1h2v2h-2zm-2 2h4v2h-4zM8 5h6v2H8zM6 7h8v2H6zM4 9h18v2H4zM2 11h20v2H2zm8 2h10v2H10zm0 2h8v2h-8zm0 2h6v2h-6zm0 2h4v2h-4zm0 2h2v2h-2z';
+const FIRE_SOLID =
+	'M9 2h2v4H9zM7 6h6v2H7zM5 8h8v2H5zm10 0h2v2h-2zM3 10h16v2H3zm0 2h18v6H3zm2 6h14v2H5zm2 2h10v2H7z';
+const CLOCK_SOLID =
+	'M6 2h12v2h2v2h2v12h-2v2h-2v2H6v-2H4v-2H2V6h2V4h2V2zM11 6v7h6v-2h-4V6h-2z';
+
+// 100% solid filled 24x24 pixel-art icons (using evenodd cutouts for crisp internal details)
 const SOLID_PATHS = {
-	'heart-solid': [
-		'M5 2h4v2H5zm10 0h4v2h-4zM3 4h8v2H3zm10 0h8v2h-8zM1 6h22v6H1zm2 6h18v2H3zm2 2h14v2H5zm2 2h10v2H7zm2 2h6v2H9zm2 2h2v2h-2z'
-	],
-	'zap-solid': [
-		'M12 1h2v2h-2zm-2 2h4v2h-4zM8 5h6v2H8zM6 7h8v2H6zM4 9h18v2H4zM2 11h20v2H2zm8 2h10v2H10zm0 2h8v2h-8zm0 2h6v2h-6zm0 2h4v2h-4zm0 2h2v2h-2z'
-	],
-	'fire-solid': [
-		'M9 2h2v4H9zM7 6h6v2H7zM5 8h8v2H5zm10 0h2v2h-2zM3 10h16v2H3zm0 2h18v6H3zm2 6h14v2H5zm2 2h10v2H7z'
-	],
-	'clock-solid': [
-		'M6 2h12v2h2v2h2v12h-2v2h-2v2H6v-2H4v-2H2V6h2V4h2V2zM11 6v7h6v-2h-4V6h-2z'
-	]
+	archive: ['M2 3h20v5H2V3zm2 7h16v11H4V10zm5 3v2h6v-2H9z'],
+	'battery-full': ['M2 6h18v4h2v4h-2v4H2V6zm3 3v6h3V9H5zm4 0v6h3V9H9zm4 0v6h3V9h-3z'],
+	bed: ['M2 5h2v7h6V7h10v2h2v10h-2v-3H4v3H2V5zm4 2h3v3H6V7z'],
+	box: ['M3 3h18v5H3V3zm1 7h16v11H4V10zm5 2v2h6v-2H9z'],
+	camera: ['M8 4h8v2h5v14H3V6h5V4zm4 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'],
+	card: ['M2 5h20v14H2V5zm2 4v2h16V9H4zm2 5v2h5v-2H6z'],
+	'chart-line': ['M2 3h2v16h18v2H2V3zm4 11h3v4H6v-4zm5-4h3v8h-3v-8zm5-5h3v13h-3V5z'],
+	clock: [CLOCK_SOLID],
+	'clock-solid': [CLOCK_SOLID],
+	cloud: ['M8 5h6v2h2v2h4v2h2v6h-2v2H4v-2H2v-4h2v-2h2V7h2V5z'],
+	coins: ['M6 2h12v2h2v2h2v12h-2v2h-2v2H6v-2H4v-2H2V6h2V4h2V2zm5 4v2H9v4h4v2H9v2h2v2h2v-2h2v-4h-4v-2h4V8h-2V6h-2z'],
+	copy: ['M4 2h12v4H8v10H4V2zm6 6h10v14H10V8z'],
+	'credit-card': ['M2 5h20v14H2V5zm2 4v2h16V9H4zm2 5v2h5v-2H6z'],
+	download: ['M10 3h4v8h4v2h-2v2h-2v2h-4v-2H8v-2H6v-2h4V3zM3 18h18v3H3v-3z'],
+	'file-text': ['M4 2h11v5h5v15H4V2zm3 8v2h10v-2H7zm0 4v2h10v-2H7zm0 4v2h7v-2H7z'],
+	fire: [FIRE_SOLID],
+	'fire-solid': [FIRE_SOLID],
+	heart: [HEART_SOLID],
+	'heart-solid': [HEART_SOLID],
+	home: ['M11 2h2v2h2v2h2v2h2v2h2v2h-2v9H5v-9H3v-2h2V8h2V6h2V4h2V2zm-1 11v8h4v-8h-4z'],
+	leaf: ['M12 2h8v8h-2v4h-2v2h-2v2H8v-2H6v-2H4V8h2V6h2V4h4V2zM4 18h4v2H6v2H4v-4z'],
+	mic: ['M9 2h6v10H9V2zM6 9h2v4h8V9h2v6h-5v4h3v2H8v-2h3v-4H6V9z'],
+	moon: ['M10 2h4v2h-2v2h-2v4h2v4h4v2h4v2h-2v2h-2v2H8v-2H6v-2H4v-2H2V8h2V6h2V4h4V2z'],
+	music: ['M10 3h10v12h-2v4h-4v-4h4V8h-6v9h-2v4H6v-4h4V3z'],
+	notebook: ['M5 2h15v20H5v-2H3v-2h2v-3H3v-2h2v-3H3V8h2V5H3V3h2V2zm4 4v2h8V6H9zm0 4v2h8v-2H9zm0 4v2h6v-2H9z'],
+	play: ['M6 3h3v2h3v2h3v2h3v6h-3v2h-3v2H9v2H6V3z'],
+	save: ['M3 3h14v2h2v2h2v14H3V3zm4 2v5h8V5H7zm0 9v5h10v-5H7z'],
+	'shopping-bag': ['M8 2h8v4h5v15H3V6h5V2zm2 2v2h4V4h-4z'],
+	'shopping-cart': ['M2 3h4v3h15v8H7v2h12v2H5V5H2V3zm4 16h3v3H6v-3zm10 0h3v3h-3v-3z'],
+	smartphone: ['M6 2h12v20H6V2zm4 2v1h4V4h-4zm-1 14v2h6v-2H9z'],
+	sparkles: ['M11 2h2v5h2v2h5v2h-5v2h-2v5h-2v-5H9v-2H4V9h5V7h2V2zM4 16h2v2h2v2H6v2H4v-2H2v-2h2v-2z'],
+	sunglasses: ['M1 8h22v3h-2v5h-8v-4h-2v4H3v-5H1V8z'],
+	trophy: ['M6 3h12v2h4v6h-4v2h-2v2h-3v3h4v3H7v-3h4v-3H8v-2H6v-2H2V5h4V3zM4 7v2h2V7H4zm14 0v2h2V7h-2z'],
+	user: ['M8 3h8v7H8V3zM4 13h16v8H4v-8z'],
+	users: ['M6 4h6v6H6V4zm8 2h5v5h-5V6zM2 13h14v7H2v-7zm15 1h5v6h-5v-6z'],
+	video: ['M2 6h14v4l6-3v10l-6-3v4H2V6z'],
+	'volume-2': ['M10 4h2v16h-2v-2H8v-2H6v-1H2V9h4V8h2V6h2V4zm5 4h2v8h-2V8zm4-2h2v12h-2V6z'],
+	zap: [ZAP_SOLID],
+	'zap-solid': [ZAP_SOLID]
 } as const;
 
 export type PixelIconName = keyof typeof RAW_ICONS | keyof typeof SOLID_PATHS;
