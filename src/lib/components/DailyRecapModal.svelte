@@ -102,7 +102,7 @@
 					<PixelIcon name="sparkles" class="mt-0.5 size-4 shrink-0 text-primary" />
 					<div class="min-w-0">
 						<div class="text-[9px] uppercase text-primary">Plot Twist</div>
-						{#each recap.reveals as reveal (reveal)}
+						{#each recap.reveals as reveal, i (i)}
 							<p class="mt-0.5 text-[11px] leading-snug text-foreground">{reveal}</p>
 						{/each}
 					</div>
