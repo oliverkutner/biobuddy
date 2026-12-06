@@ -6,6 +6,8 @@ import {
 	fastForward,
 	getFeedNotifications
 } from './engine.js';
+import { dailyPresetFor, localDateKey } from './daily.js';
+import { NOTIFICATION_MAP } from './deck.js';
 import { hashStringToSeed, nextRand } from './rng.js';
 import type { GameState } from './types.js';
 
@@ -129,5 +131,93 @@ describe('fastForward', () => {
 	it('goes bankrupt when debt passes the limit', () => {
 		const s = { ...newRun(), debt: 5000 };
 		expect(fastForward(s, 1).state.status).toBe('bankrupt');
+	});
+});
+
+describe('daily protocol', () => {
+	it('gives every player the same seed and feed for a date', () => {
+		const a = createInitialGameState({ runId: 'r1', playerId: 'p1' }, onboarding(), {
+			dailySeed: '2026-12-06'
+		}).state;
+		const b = createInitialGameState({ runId: 'r2', playerId: 'p2' }, onboarding(), {
+			dailySeed: '2026-12-06'
+		}).state;
+		expect(a.rngSeed).toBe(b.rngSeed);
+		expect(getFeedNotifications(a, 4)).toEqual(getFeedNotifications(b, 4));
+		expect(a.dailySeed).toBe('2026-12-06');
+	});
+
+	it('picks a stable scenario per date and formats local dates', () => {
+		expect(dailyPresetFor('2026-12-06')).toBe(dailyPresetFor('2026-12-06'));
+		expect(localDateKey(new Date(2026, 0, 5))).toBe('2026-01-05');
+	});
+});
+
+describe('escalation cards', () => {
+	it('are only offered while the base grift is active', () => {
+		const s = newRun();
+		const pool = (st: GameState) => getFeedNotifications(st, 40).map((c) => c.id);
+		expect(pool(s)).not.toContain('mouth-tape-pro-plus');
+		const hooked = applyDecision({ ...s, cash: 500 }, 'mouth-tape-sealer', 'adopt').state;
+		expect(pool(hooked)).toContain('mouth-tape-pro-plus');
+	});
+});
+
+describe('algorithmic nudges consent', () => {
+	it('surfaces more grifts across a month of feeds', () => {
+		const griftCount = (consent: boolean) => {
+			let total = 0;
+			const base = { ...newRun(), nudgesConsent: consent };
+			for (let day = 1; day <= 60; day++) {
+				total += getFeedNotifications({ ...base, day }, 4).filter(
+					(c) => c.category === 'grift'
+				).length;
+			}
+			return total;
+		};
+		expect(griftCount(true)).toBeGreaterThan(griftCount(false));
+	});
+
+	it('is read from the signup choice', () => {
+		const input = onboarding();
+		input.account.consentAlgorithmicNudges = true;
+		expect(createInitialGameState({ runId: 'r', playerId: 'p' }, input).state.nudgesConsent).toBe(
+			true
+		);
+	});
+});
+
+describe('delayed reveals', () => {
+	it('names a grift when its hype wears off on day 6', () => {
+		let s = applyDecision({ ...newRun(), cash: 500 }, 'mouth-tape-sealer', 'adopt').state;
+		const seen: string[] = [];
+		for (let i = 0; i < 7; i++) {
+			s = fastForward(s, 1).state;
+			seen.push(...(s.lastDailyRecap?.reveals ?? []));
+		}
+		expect(seen.some((r) => r.includes('Mouth-Tape') && r.includes('hype wore off'))).toBe(true);
+	});
+});
+
+describe('mom and paylater', () => {
+	it('only comments when the bond is high', () => {
+		const card = 'step-coach-premium';
+		const low = newRun();
+		expect(applyDecision(low, card, 'adopt_paylater').note).not.toContain('Mom');
+		const close: GameState = {
+			...low,
+			relationships: { ...low.relationships!, mom: { ...low.relationships!.mom, bond: 90 } }
+		};
+		expect(applyDecision(close, card, 'adopt_paylater').note).toContain('Mom texted');
+	});
+});
+
+describe('disguised cards', () => {
+	it('wear a different tag than their true category', () => {
+		for (const id of ['step-coach-premium', 'doctors-hate-water']) {
+			const card = NOTIFICATION_MAP.get(id)!;
+			expect(card.looksLike).toBeDefined();
+			expect(card.looksLike).not.toBe(card.category);
+		}
 	});
 });

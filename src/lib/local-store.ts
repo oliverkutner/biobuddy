@@ -170,7 +170,8 @@ export function listSaveSlots(): SaveSlotSummary[] {
 export function createLocalRun(
 	account: v.InferOutput<typeof AccountPayloadSchema>,
 	avatar: AvatarBuilderOutput,
-	hardcoreMode = false
+	hardcoreMode = false,
+	dailySeed?: string
 ): { ok: true; data: StoredRunData } | { ok: false; error: string } {
 	const parsed = v.safeParse(CompleteOnboardingSchema, { account, avatar });
 	if (!parsed.success) {
@@ -189,7 +190,9 @@ export function createLocalRun(
 			? `player_${crypto.randomUUID()}`
 			: `player_${Date.now()}`;
 
-	const { state, initialSnapshot } = createInitialGameState({ runId, playerId }, parsed.output);
+	const { state, initialSnapshot } = createInitialGameState({ runId, playerId }, parsed.output, {
+		dailySeed
+	});
 	state.hardcoreMode = hardcoreMode;
 	const feed = getFeedNotifications(state, 4);
 
@@ -207,7 +210,7 @@ export function applyLocalDecision(
 	current: StoredRunData,
 	cardId: string,
 	action: 'adopt' | 'adopt_paylater' | 'dismiss'
-): StoredRunData {
+): StoredRunData & { note: string } {
 	const result = applyDecision(current.state, cardId, action);
 	const snapshots = result.snapshot
 		? [...current.snapshots, result.snapshot].slice(-80)
@@ -230,7 +233,7 @@ export function applyLocalDecision(
 		feed
 	};
 	saveLocalRun(next);
-	return next;
+	return { ...next, note: result.note };
 }
 
 export function applyLocalFastForward(

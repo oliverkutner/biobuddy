@@ -23,9 +23,10 @@
 	interface Props {
 		onComplete: (account: AccountPayload, initialPreset?: BudgetPreset) => void;
 		onInstantPlay: (preset: BudgetPreset) => void;
+		onDailyPlay: () => void;
 	}
 
-	let { onComplete, onInstantPlay }: Props = $props();
+	let { onComplete, onInstantPlay, onDailyPlay }: Props = $props();
 
 	let selectedPreset = $state<BudgetPreset>('broke-intern');
 	let showFruitIdForm = $state(false);
@@ -185,6 +186,17 @@
 						>
 							<PixelIcon name="user" class="size-3.5 text-primary" />
 							Customize Look
+						</button>
+					</div>
+
+					<div class="flex items-center justify-between border-t border-border/25 pt-2.5 text-[10px] text-muted-foreground">
+						<span>Daily Protocol: same seed for everyone today.</span>
+						<button
+							type="button"
+							onclick={onDailyPlay}
+							class="uppercase text-primary hover:underline"
+						>
+							Play Daily →
 						</button>
 					</div>
 

@@ -96,6 +96,19 @@
 				</div>
 			</div>
 
+			<!-- Delayed Consequences: grift hype wearing off / fundamentals compounding -->
+			{#if recap.reveals && recap.reveals.length > 0}
+				<div class="pixel-inset flex items-start gap-2 border-l-4 border-l-primary p-2.5">
+					<PixelIcon name="sparkles" class="mt-0.5 size-4 shrink-0 text-primary" />
+					<div class="min-w-0">
+						<div class="text-[9px] uppercase text-primary">Plot Twist</div>
+						{#each recap.reveals as reveal (reveal)}
+							<p class="mt-0.5 text-[11px] leading-snug text-foreground">{reveal}</p>
+						{/each}
+					</div>
+				</div>
+			{/if}
+
 			<!-- Tomorrow's Cliffhanger / Hook -->
 			<div class="pixel-inset flex items-start gap-2 border-l-4 border-l-primary p-2.5">
 				<PixelIcon

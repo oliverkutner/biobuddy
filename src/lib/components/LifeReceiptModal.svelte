@@ -59,6 +59,7 @@
 			`SUBJECT:  ${game.displayName}`,
 			`SCENARIO: ${scenarioTitle}`,
 			`DAY:      ${game.day}  |  ${statusVerdict}${game.hardcoreMode ? ' [HARDCORE]' : ''}`,
+			...(game.dailySeed ? [`DAILY:    Protocol ${game.dailySeed}`] : []),
 			`TITLE:    ${archetype.title}`,
 			'--------------------------------',
 			`HEALTH:   ${game.vitality.toFixed(0)}/100`,
@@ -123,7 +124,7 @@
 		const lines: [string, string][] = [
 			['SUBJECT', game.displayName.slice(0, 18)],
 			['SCENARIO', scenarioTitle.slice(0, 18)],
-			['DAY', `DAY ${game.day}`],
+			['DAY', `DAY ${game.day}${game.dailySeed ? ` · DAILY ${game.dailySeed.slice(5)}` : ''}`],
 			['VERDICT', `${statusVerdict}${game.hardcoreMode ? ' [HC]' : ''}`],
 			['ARCHETYPE', archetype.title],
 			['---', '---'],
@@ -221,7 +222,9 @@
 				<div class="flex justify-between gap-2">
 					<span class="text-[#52525b]">STATUS</span>
 					<span class="metric-num uppercase text-[#007aff]">
-						D{game.day} · {statusVerdict}{game.hardcoreMode ? ' [HC]' : ''}
+						D{game.day} · {statusVerdict}{game.hardcoreMode ? ' [HC]' : ''}{game.dailySeed
+							? ` · DAILY ${game.dailySeed.slice(5)}`
+							: ''}
 					</span>
 				</div>
 				<div class="flex justify-between gap-2">

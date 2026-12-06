@@ -542,7 +542,13 @@
 				showThought('“Skipped. Keeping my sanity and my wallet.”', 3000);
 			} else if (action === 'adopt_paylater') {
 				retroSfx.playAdopt();
-				showThought('“Split into 4 payments! Future me will handle it.”', 3400);
+				const momText = next.note.match(/Mom texted: (".*")/)?.[1];
+				showThought(
+					momText
+						? `“Split into 4 payments!” · Mom: ${momText}`
+						: '“Split into 4 payments! Future me will handle it.”',
+					momText ? 4600 : 3400
+				);
 			} else {
 				retroSfx.playAdopt();
 				showThought('“Added to my daily routine.”', 3000);

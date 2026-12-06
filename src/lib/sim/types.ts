@@ -65,6 +65,10 @@ export interface NotificationCard {
 	/** Label on the Adopt & Dismiss buttons */
 	adoptLabel: string;
 	dismissLabel: string;
+	/** Escalation card: only offered while this habit id is active (grifts upsell their own victims) */
+	requiresHabit?: string;
+	/** Category the card pretends to be in its corner tag (BS X-Ray at 40%+ still exposes grifts) */
+	looksLike?: CardCategory;
 }
 
 export interface ActiveHabit {
@@ -245,6 +249,10 @@ export interface GameState {
 	chatThreads?: ChatThread[];
 	clearedActCheckpoints?: number[];
 	hardcoreMode?: boolean;
+	/** Player ticked 'BrainTok Diagnostics' at signup: the ad algorithm pushes grifts harder */
+	nudgesConsent?: boolean;
+	/** Set for Daily Protocol runs: ISO date whose shared seed every player gets */
+	dailySeed?: string;
 	storyIntroSeen?: boolean;
 	status: RunStatus;
 }
@@ -303,6 +311,8 @@ export interface DailyRecap {
 	actTitle: string;
 	projectProgress: number;
 	projectShipped: boolean;
+	/** Delayed consequences surfacing today (grift hype wearing off, fundamentals compounding) */
+	reveals?: string[];
 }
 
 export interface TelemetryPoint {

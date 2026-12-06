@@ -20,6 +20,7 @@
 		AvatarBuilderOutput,
 		BudgetPreset
 	} from '#lib/schemas/onboarding.js';
+	import { dailyPresetFor, localDateKey } from '#lib/sim/daily.js';
 	import type { SaveSlotSummary } from '#lib/sim/types.js';
 
 	type AccountPayload = v.InferOutput<typeof AccountPayloadSchema>;
@@ -66,7 +67,12 @@
 		}
 	}
 
-	function handleInstantPlay(preset: BudgetPreset) {
+	function handleDailyPlay() {
+		const dateKey = localDateKey();
+		handleInstantPlay(dailyPresetFor(dateKey), dateKey);
+	}
+
+	function handleInstantPlay(preset: BudgetPreset, dailySeed?: string) {
 		const guestSuffix = Math.floor(100 + Math.random() * 899);
 		const account: AccountPayload = {
 			mode: 'guest',
@@ -90,7 +96,7 @@
 			starterItems: ['water-bottle', 'notebook'],
 			primaryGoal: 'sanity'
 		};
-		const result = createLocalRun(account, avatar, false);
+		const result = createLocalRun(account, avatar, false, dailySeed);
 		if (result.ok) {
 			activeRun = result.data;
 			pendingAccount = null;
@@ -176,6 +182,7 @@
 						pendingAccount = account;
 					}}
 					onInstantPlay={handleInstantPlay}
+					onDailyPlay={handleDailyPlay}
 				/>
 			{/if}
 		</main>

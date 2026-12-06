@@ -361,7 +361,8 @@ export function computeDailyLivingSavings(habits: ActiveHabit[]): number {
 
 export function createInitialGameState(
 	ids: { runId: string; playerId: string },
-	input: CompleteOnboardingOutput
+	input: CompleteOnboardingOutput,
+	opts: { dailySeed?: string } = {}
 ): { state: GameState; initialSnapshot: TelemetryPoint } {
 	const bodyMeta = BODY_TYPE_META[input.avatar.bodyType];
 	const budgetMeta = BUDGET_PRESETS[input.avatar.budgetPreset];
@@ -404,7 +405,10 @@ export function createInitialGameState(
 	const handle =
 		input.account.mode === 'fruitid' ? input.account.handle : input.account.handle || 'guest_subject';
 
-	const rngSeed = hashStringToSeed(`${ids.runId}:${handle}:${input.avatar.bodyType}`);
+	// Daily Protocol runs share one seed per date so every player faces the same feed & markets
+	const rngSeed = opts.dailySeed
+		? hashStringToSeed(`daily:${opts.dailySeed}`)
+		: hashStringToSeed(`${ids.runId}:${handle}:${input.avatar.bodyType}`);
 
 	const state: GameState = {
 		runId: ids.runId,
@@ -444,6 +448,8 @@ export function createInitialGameState(
 		lastDailyRecap: null,
 		clearedActCheckpoints: [],
 		hardcoreMode: false,
+		nudgesConsent: input.account.consentAlgorithmicNudges ?? false,
+		dailySeed: opts.dailySeed,
 		status: 'active'
 	};
 	state.chatThreads = createInitialChats(state);
@@ -472,12 +478,14 @@ export function getFeedNotifications(state: GameState, count = 4): NotificationC
 		state.dismissedIds.filter((d) => d.untilDay > state.day).map((d) => d.id)
 	);
 
-	let candidates = NOTIFICATION_DECK.filter(
-		(card) => !activeIds.has(card.id) && !cooldownIds.has(card.id)
+	// Escalation cards only target players already hooked on their base grift
+	const offerable = NOTIFICATION_DECK.filter(
+		(card) => !activeIds.has(card.id) && (!card.requiresHabit || activeIds.has(card.requiresHabit))
 	);
+	let candidates = offerable.filter((card) => !cooldownIds.has(card.id));
 
 	if (candidates.length < count) {
-		candidates = NOTIFICATION_DECK.filter((card) => !activeIds.has(card.id));
+		candidates = offerable;
 	}
 
 	const upcomingBills = getUpcomingBills(state);
@@ -499,6 +507,10 @@ export function getFeedNotifications(state: GameState, count = 4): NotificationC
 			if (state.energy < 40) weight *= 1.9;
 			if (billUrgent && card.payLaterEligible) weight *= 1.8;
 			if (isLateNight) weight *= 1.65;
+			// You consented to "algorithmic nudges" on Day 1. The algorithm remembers.
+			if (state.nudgesConsent) weight *= 1.5;
+			// Escalations are the algorithm's favourite: it knows you already bought in
+			if (card.requiresHabit) weight *= 2.2;
 		}
 		// High BS Immunity surfaces rare high-ROI free fundamentals
 		if (card.category === 'fundamental' && bsImmunity >= 60) {
@@ -670,7 +682,11 @@ export function applyDecision(
 	}
 
 	const payTag = usePayLater ? ' via PayLater365' : cost > 0 ? ` ($${cost})` : '';
-	const note = `Adopted "${card.title}"${payTag}.`;
+	// A close Mom notices the installment plan (flavor only, no stat change)
+	const momBond = prev.relationships?.mom.bond ?? 0;
+	const momNote =
+		usePayLater && momBond >= 70 ? ' Mom texted: "Sweetie, that\'s a loan with a pastel logo."' : '';
+	const note = `Adopted "${card.title}"${payTag}.${momNote}`;
 	return {
 		state: next,
 		note,
@@ -1158,8 +1174,21 @@ export function fastForward(
 	const startDebt = state.debt;
 	const startPortfolio = computePortfolioSummary(initialMarket).totalValue;
 
+	const reveals: string[] = [];
+
 	for (let step = 1; step <= days; step++) {
 		state.day += 1;
+
+		// Delayed consequences: name the moment a grift's hype ends or a fundamental starts compounding
+		for (const habit of state.activeHabits) {
+			if (habit.isStarter) continue;
+			const age = state.day - habit.dayAdopted;
+			if (habit.category === 'grift' && age === 6) {
+				reveals.push(`"${habit.title}" hype wore off. It is now quietly costing you.`);
+			} else if (habit.category === 'fundamental' && age === 14) {
+				reveals.push(`"${habit.title}" is compounding. Boring is winning.`);
+			}
+		}
 
 		// Deterministic daily micro-variance (+/- 0.35)
 		const r = nextRand(state.rngSeed);
@@ -1417,7 +1446,8 @@ export function fastForward(
 			actNumber: nextAct.num,
 			actTitle: nextAct.title,
 			projectProgress: state.projectProgress ?? 0,
-			projectShipped: Boolean(state.projectShipped)
+			projectShipped: Boolean(state.projectShipped),
+			reveals
 		};
 		state.lastDailyRecap = recap;
 	} else {
